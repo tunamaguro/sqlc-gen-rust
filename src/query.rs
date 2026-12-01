@@ -634,7 +634,7 @@ fn make_raw_string_literal(s: &str) -> proc_macro2::TokenStream {
 
 pub(crate) struct Query {
     pub(crate) fields: Vec<ColumnField>,
-    pub(crate) sql_param_names: Vec<String>,
+    sql_param_names: Vec<String>,
 
     pub(crate) annotation: Annotation,
     pub(crate) insert_table: Option<String>,
@@ -709,9 +709,16 @@ impl Query {
         match self.annotation {
             Annotation::CopyFrom => {
                 let params = self
-                    .sql_param_names
+                    .fields
                     .iter()
-                    .map(|name| format!("\"{}\"", name.replace('"', "\"\"")))
+                    .zip(&self.sql_param_names)
+                    .map(|(field, sql_name)| {
+                        if field.name == sql_name.as_str() {
+                            sql_name.clone()
+                        } else {
+                            format!("\"{}\"", sql_name.replace('"', "\"\""))
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(",");
                 let table = self.insert_table.as_deref().unwrap_or("table");

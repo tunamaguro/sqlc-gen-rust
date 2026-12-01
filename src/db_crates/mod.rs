@@ -271,11 +271,10 @@ impl<'a> QueryAst<'a> {
                     self.query
                         .fields
                         .iter()
-                        .zip(&self.query.sql_param_names)
-                        .filter(|(f, _)| f.typ.is_array())
-                        .map(|(f, sql_name)| {
+                        .filter(|f| f.typ.is_array())
+                        .map(|f| {
                             let name = &f.name;
-                            let marker = format!("/*SLICE:{sql_name}*/?");
+                            let marker = format!("/*SLICE:{}*/?", name);
                             quote::quote! {
                                 let #query_ident = match #name.len(){
                                     0 => {
