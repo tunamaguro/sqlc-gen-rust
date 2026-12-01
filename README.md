@@ -11,8 +11,8 @@ version: "2"
 plugins:
   - name: sqlc-gen-rust
     wasm:
-      url: https://github.com/tunamaguro/sqlc-gen-rust/releases/download/v0.1.12/sqlc-gen-rust.wasm
-      sha256: f434350fd09a485a3c9e94df4808c2d58f7f817937ed2e0654e9180eb96aa9ff
+      url: https://github.com/tunamaguro/sqlc-gen-rust/releases/download/v0.1.13/sqlc-gen-rust.wasm
+      sha256: dd4daa03d77dbaadcede57dfc7a759e79cda3ce193c98bd1ff9d58b179deea4f
 sql:
   - schema: schema.sql
     queries: queries.sql
@@ -138,7 +138,7 @@ See below for examples with other supported crates.
 
 ### Query Annotations
 
-| crate | `:exec` | `:execlastid` | `:many` | `:one` | `:copyfrom` |
+| crate | `:exec` | `:execlastid` | `:many` | `:one` | `:copyfrom` |
 | ----------------- | ------- | ------------- | ------- | ------ | ------------ |
 | postgres | ✅ | ❌ | ✅ | ✅ | ❌ |
 | tokio-postgres | ✅ | ❌ | ✅ | ✅ | ✅ |
