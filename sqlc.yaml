@@ -15,6 +15,10 @@ sql:
         options:
           output: tokio_query.rs
           db_crate: tokio-postgres
+          enum_attributes:
+            .order_status:
+              - "#[derive(serde::Serialize, serde::Deserialize)]"
+              - '#[serde(rename_all = "snake_case")]'
       - plugin: sqlc-gen-rust
         out: examples/e-commerce/src
         options:
