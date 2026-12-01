@@ -3,6 +3,7 @@
   pkgs,
   crane,
   rustToolchainFor,
+  protobuf,
   cargoPackage ? null,
   profile ? "release",
   bin ? null,
@@ -27,6 +28,7 @@ let
   commonArgs = {
     inherit src doCheck dontStrip;
     cargoLock = ../Cargo.lock;
+    nativeBuildInputs = [ protobuf ];
     strictDeps = true;
 
     env =

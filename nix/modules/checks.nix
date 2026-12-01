@@ -11,6 +11,7 @@
     {
       checks = {
         build = config.packages.release;
+        plugin = config.packages.sqlc-gen-rust;
 
         clippy = craneLib.cargoClippy (
           checkArgs
