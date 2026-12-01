@@ -47,31 +47,17 @@ impl GetAuthor {
         let q = q.bind(self.id);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetAuthorRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetAuthorRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetAuthor {
@@ -144,18 +130,11 @@ impl ListAuthors {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub fn query_many<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListAuthorsRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(&self, executor: E) -> Result<Vec<ListAuthorsRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl ListAuthors {
@@ -214,22 +193,17 @@ impl<'a> CreateAuthor<'a> {
         let q = q.bind(self.bio);
         q
     }
-    pub fn execute<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.name);
-            let q = q.bind(self.bio);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.name);
+        let q = q.bind(self.bio);
+        q.execute(executor).await
     }
 }
 impl<'a> CreateAuthor<'a> {
@@ -281,21 +255,16 @@ WHERE id = ?";
     }
 }
 impl DeleteAuthor {
-    pub fn execute<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.id);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.id);
+        q.execute(executor).await
     }
 }
 impl DeleteAuthor {

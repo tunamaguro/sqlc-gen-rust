@@ -149,31 +149,17 @@ impl<'a> CreateUser<'a> {
         let q = q.bind(self.full_name);
         q
     }
-    pub fn query_one<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<CreateUserRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateUserRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<CreateUserRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<CreateUserRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl<'a> CreateUser<'a> {
@@ -317,31 +303,20 @@ impl<'a> GetUserByEmail<'a> {
         let q = q.bind(self.email);
         q
     }
-    pub fn query_one<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetUserByEmailRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetUserByEmailRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetUserByEmailRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<GetUserByEmailRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl<'a> GetUserByEmail<'a> {
@@ -429,18 +404,11 @@ impl ListUsers {
         let q = q.bind(self.offset);
         q
     }
-    pub fn query_many<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListUsersRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(&self, executor: E) -> Result<Vec<ListUsersRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl ListUsers {
@@ -562,31 +530,20 @@ impl<'a> CreateProduct<'a> {
         let q = q.bind(self.attributes);
         q
     }
-    pub fn query_one<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<CreateProductRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateProductRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<CreateProductRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<CreateProductRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl<'a> CreateProduct<'a> {
@@ -888,31 +845,23 @@ impl GetProductWithCategory {
         let q = q.bind(self.id);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetProductWithCategoryRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<GetProductWithCategoryRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetProductWithCategoryRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<GetProductWithCategoryRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetProductWithCategory {
@@ -1039,18 +988,14 @@ impl<'a> SearchProducts<'a> {
         let q = q.bind(self.max_price);
         q
     }
-    pub fn query_many<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<SearchProductsRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Vec<SearchProductsRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl<'a> SearchProducts<'a> {
@@ -1257,18 +1202,14 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         let q = q.bind(self.column_1);
         q
     }
-    pub fn query_many<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<GetProductsWithSpecificAttributeRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl<'a> GetProductsWithSpecificAttribute<'a> {
@@ -1315,22 +1256,17 @@ WHERE id = $1";
     }
 }
 impl UpdateProductStock {
-    pub fn execute<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.id);
-            let q = q.bind(self.add_quantity);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.id);
+        let q = q.bind(self.add_quantity);
+        q.execute(executor).await
     }
 }
 impl UpdateProductStock {
@@ -1429,31 +1365,17 @@ impl CreateOrder {
         let q = q.bind(self.total_amount);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<CreateOrderRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateOrderRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<CreateOrderRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<CreateOrderRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl CreateOrder {
@@ -1572,31 +1494,20 @@ impl CreateOrderItem {
         let q = q.bind(self.price_at_purchase);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<CreateOrderItemRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateOrderItemRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<CreateOrderItemRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<CreateOrderItemRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl CreateOrderItem {
@@ -1750,31 +1661,20 @@ impl GetOrderDetails {
         let q = q.bind(self.id);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetOrderDetailsRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetOrderDetailsRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetOrderDetailsRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<GetOrderDetailsRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetOrderDetails {
@@ -1859,18 +1759,14 @@ impl ListOrderItemsByOrderId {
         let q = q.bind(self.order_id);
         q
     }
-    pub fn query_many<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListOrderItemsByOrderIdRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Vec<ListOrderItemsByOrderIdRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl ListOrderItemsByOrderId {
@@ -1965,31 +1861,20 @@ impl<'a> CreateReview<'a> {
         let q = q.bind(self.comment);
         q
     }
-    pub fn query_one<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<CreateReviewRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateReviewRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<CreateReviewRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<CreateReviewRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl<'a> CreateReview<'a> {
@@ -2114,31 +1999,23 @@ impl GetProductAverageRating {
         let q = q.bind(self.product_id);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetProductAverageRatingRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<GetProductAverageRatingRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetProductAverageRatingRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Option<GetProductAverageRatingRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetProductAverageRating {
@@ -2226,18 +2103,14 @@ impl GetCategorySalesRanking {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub fn query_many<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<GetCategorySalesRankingRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<Vec<GetCategorySalesRankingRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl GetCategorySalesRanking {
@@ -2268,21 +2141,16 @@ impl DeleteUserAndRelatedData {
     }
 }
 impl DeleteUserAndRelatedData {
-    pub fn execute<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.id);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.id);
+        q.execute(executor).await
     }
 }
 impl DeleteUserAndRelatedData {

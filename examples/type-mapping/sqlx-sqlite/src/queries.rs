@@ -161,31 +161,17 @@ impl GetMapping {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetMappingRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetMappingRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetMappingRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<GetMappingRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetMapping {
@@ -310,51 +296,46 @@ impl<'a> InsertMapping<'a> {
     }
 }
 impl<'a> InsertMapping<'a> {
-    pub fn execute<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        &self,
+        executor: E,
+    ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Sqlite> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.aff_integer_val);
-            let q = q.bind(self.aff_real_val);
-            let q = q.bind(self.aff_text_val);
-            let q = q.bind(self.aff_blob_val);
-            let q = q.bind(self.int_val);
-            let q = q.bind(self.integer_val);
-            let q = q.bind(self.tinyint_val);
-            let q = q.bind(self.smallint_val);
-            let q = q.bind(self.mediumint_val);
-            let q = q.bind(self.bigint_val);
-            let q = q.bind(self.unsigned_big_int_val);
-            let q = q.bind(self.int_2_val);
-            let q = q.bind(self.int_8_val);
-            let q = q.bind(self.character_20_val);
-            let q = q.bind(self.varchar_255_val);
-            let q = q.bind(self.varying_char_255_val);
-            let q = q.bind(self.nchar_55_val);
-            let q = q.bind(self.native_char_70_val);
-            let q = q.bind(self.nvarchar_100_val);
-            let q = q.bind(self.text_val);
-            let q = q.bind(self.clob_val);
-            let q = q.bind(self.real_val);
-            let q = q.bind(self.double_val);
-            let q = q.bind(self.double_precision_val);
-            let q = q.bind(self.float_val);
-            let q = q.bind(self.numeric_val);
-            let q = q.bind(self.decimal_10_5_val);
-            let q = q.bind(self.boolean_val);
-            let q = q.bind(self.date_val);
-            let q = q.bind(self.time_val);
-            let q = q.bind(self.datetime_val);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.aff_integer_val);
+        let q = q.bind(self.aff_real_val);
+        let q = q.bind(self.aff_text_val);
+        let q = q.bind(self.aff_blob_val);
+        let q = q.bind(self.int_val);
+        let q = q.bind(self.integer_val);
+        let q = q.bind(self.tinyint_val);
+        let q = q.bind(self.smallint_val);
+        let q = q.bind(self.mediumint_val);
+        let q = q.bind(self.bigint_val);
+        let q = q.bind(self.unsigned_big_int_val);
+        let q = q.bind(self.int_2_val);
+        let q = q.bind(self.int_8_val);
+        let q = q.bind(self.character_20_val);
+        let q = q.bind(self.varchar_255_val);
+        let q = q.bind(self.varying_char_255_val);
+        let q = q.bind(self.nchar_55_val);
+        let q = q.bind(self.native_char_70_val);
+        let q = q.bind(self.nvarchar_100_val);
+        let q = q.bind(self.text_val);
+        let q = q.bind(self.clob_val);
+        let q = q.bind(self.real_val);
+        let q = q.bind(self.double_val);
+        let q = q.bind(self.double_precision_val);
+        let q = q.bind(self.float_val);
+        let q = q.bind(self.numeric_val);
+        let q = q.bind(self.decimal_10_5_val);
+        let q = q.bind(self.boolean_val);
+        let q = q.bind(self.date_val);
+        let q = q.bind(self.time_val);
+        let q = q.bind(self.datetime_val);
+        q.execute(executor).await
     }
 }
 impl<'a> InsertMapping<'a> {
