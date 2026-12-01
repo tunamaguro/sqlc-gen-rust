@@ -2,38 +2,68 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.12
 
-#[derive(sqlx::FromRow)]
 pub struct GetMappingRow {
-    #[sqlx(rename = "bool_val")]
     pub bool_val: bool,
-    #[sqlx(rename = "tinyint_val")]
     pub tinyint_val: i8,
-    #[sqlx(rename = "smallint_val")]
     pub smallint_val: i16,
-    #[sqlx(rename = "int_val")]
     pub int_val: i32,
-    #[sqlx(rename = "int_nullable_val")]
     pub int_nullable_val: Option<i32>,
-    #[sqlx(rename = "bigint_val")]
     pub bigint_val: i64,
-    #[sqlx(rename = "float_val")]
     pub float_val: f32,
-    #[sqlx(rename = "double_val")]
     pub double_val: f64,
-    #[sqlx(rename = "text_val")]
     pub text_val: String,
-    #[sqlx(rename = "blob_val")]
     pub blob_val: Vec<u8>,
-    #[sqlx(rename = "timestamp_val")]
     pub timestamp_val: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "datetime_val")]
     pub datetime_val: chrono::NaiveDateTime,
-    #[sqlx(rename = "date_val")]
     pub date_val: chrono::NaiveDate,
-    #[sqlx(rename = "time_val")]
     pub time_val: sqlx::mysql::types::MySqlTime,
-    #[sqlx(rename = "json_val")]
     pub json_val: serde_json::Value,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetMappingRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    bool: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i8: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i16: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<i32>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Vec<u8>: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDateTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDate:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::mysql::types::MySqlTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    serde_json::Value:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            bool_val: row.try_get(0usize)?,
+            tinyint_val: row.try_get(1usize)?,
+            smallint_val: row.try_get(2usize)?,
+            int_val: row.try_get(3usize)?,
+            int_nullable_val: row.try_get(4usize)?,
+            bigint_val: row.try_get(5usize)?,
+            float_val: row.try_get(6usize)?,
+            double_val: row.try_get(7usize)?,
+            text_val: row.try_get(8usize)?,
+            blob_val: row.try_get(9usize)?,
+            timestamp_val: row.try_get(10usize)?,
+            datetime_val: row.try_get(11usize)?,
+            date_val: row.try_get(12usize)?,
+            time_val: row.try_get(13usize)?,
+            json_val: row.try_get(14usize)?,
+        })
+    }
 }
 pub struct GetMapping;
 impl GetMapping {

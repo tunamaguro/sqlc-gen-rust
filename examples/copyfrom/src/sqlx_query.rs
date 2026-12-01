@@ -65,14 +65,27 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetAuthorRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "name")]
     pub name: String,
-    #[sqlx(rename = "bio")]
     pub bio: Option<String>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetAuthorRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            name: row.try_get(1usize)?,
+            bio: row.try_get(2usize)?,
+        })
+    }
 }
 pub struct GetAuthor {
     id: i64,
@@ -152,8 +165,16 @@ impl<'a> GetAuthorBuilder<'a, (i64,)> {
         GetAuthor { id }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateAuthorsRow {}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateAuthorsRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {})
+    }
+}
 pub struct CreateAuthors<'a> {
     id: i64,
     name: &'a str,

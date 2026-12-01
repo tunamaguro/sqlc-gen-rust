@@ -256,23 +256,37 @@ impl From<Sqlx> for crate::db_crates::DataBaseKind {
 
 impl Sqlx {
     fn returning_row(&self, row: &ReturningRows) -> proc_macro2::TokenStream {
-        let mut row = row.clone();
+        let row_ident = row.struct_ident();
 
-        for field in row.fields.iter_mut() {
-            let original = &field.name_original;
-            let att = &field.attribute;
-            let attribute = quote::quote! {
-                #att
-                #[sqlx(rename = #original)]
-            };
-            field.attribute = Some(attribute);
-        }
-        let struct_tt = super::make_return_row(&row);
+        let where_clause = row.fields.iter().map(|field| {
+           let field_typ = field.typ.to_row_tokens();
+            quote::quote! {#field_typ: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>}
+        });
 
-        let derive_tt = quote::quote! {#[derive(sqlx::FromRow)]};
+        let try_from_field = row.fields.iter().enumerate().map(|(idx, field)| {
+            let field_name = &field.name;
+            quote::quote! {#field_name: row.try_get(#idx)?}
+        });
+
+        let from_row_impl = quote::quote! {
+            impl <'r,R> sqlx::FromRow<'r,R> for #row_ident
+            where
+                R: sqlx::Row,
+                usize: sqlx::ColumnIndex<R>,
+                #(#where_clause,)*
+            {
+                fn from_row(row:&'r R) -> Result<Self,sqlx::Error>{
+                    Ok(Self{
+                         #(#try_from_field,)*
+                    })
+                }
+            }
+        };
+
+        let struct_tt = super::make_return_row(row);
         quote::quote! {
-            #derive_tt
             #struct_tt
+            #from_row_impl
         }
     }
 
