@@ -1,6 +1,6 @@
 {
   perSystem =
-    { config,pkgs, ... }:
+    { config, pkgs, ... }:
     let
       app = config.packages.release;
     in
