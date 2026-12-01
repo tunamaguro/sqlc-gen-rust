@@ -98,15 +98,23 @@ WHERE id = $1 LIMIT 1";
     }
 }
 impl GetAuthor {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetAuthorRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.id);
         q
     }
@@ -151,16 +159,6 @@ impl<'a> GetAuthorBuilder<'a, (i64,)> {
         GetAuthor { id }
     }
 }
-pub struct CreateAuthorsRow {}
-impl<'r, R> sqlx::FromRow<'r, R> for CreateAuthorsRow
-where
-    R: sqlx::Row,
-    usize: sqlx::ColumnIndex<R>,
-{
-    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
-        Ok(Self {})
-    }
-}
 pub struct CreateAuthors<'a> {
     id: i64,
     name: &'a str,
@@ -173,20 +171,6 @@ impl<'a> CreateAuthors<'a> {
     }
 }
 impl<'a> CreateAuthors<'a> {
-    pub fn query_as(
-        &'a self,
-    ) -> sqlx::query::QueryAs<
-        'a,
-        sqlx::Postgres,
-        CreateAuthorsRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
-    > {
-        let q = sqlx::query_as(self.query_str());
-        let q = q.bind(self.id);
-        let q = q.bind(self.name);
-        let q = q.bind(self.bio);
-        q
-    }
     pub async fn copy_in<PgCopy>(
         conn: &PgCopy,
     ) -> Result<CopyDataSink<sqlx::pool::PoolConnection<sqlx::Postgres>>, sqlx::Error>

@@ -567,21 +567,20 @@ impl DbCrate for Sqlx {
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
         let query_ast = super::QueryAst::new(query, (*self).into());
         let struct_ident = &query_ast.ident;
-        let lifetime_a = &query_ast.lifetime;
-        let need_lifetime = query_ast.need_lifetime();
 
         let query_fns = {
             let database_ident = self.database_ident();
             let row_ident = row.struct_ident();
 
-            let query_as_def = if need_lifetime {
-                quote::quote! {
-                    query_as(&#lifetime_a self)
-                }
+            let query_lifetime = if query_ast.need_lifetime() {
+                query_ast.lifetime.clone()
             } else {
-                quote::quote! {
-                     query_as<#lifetime_a>(&#lifetime_a self)
-                }
+                syn::Lifetime::new("'static", proc_macro2::Span::call_site())
+            };
+            let query_str = if query_ast.need_expand_query() {
+                quote::quote! {sqlx::AssertSqlSafe(self.__query)}
+            } else {
+                quote::quote! {Self::QUERY}
             };
 
             let query_bind = self.query_bind(query, quote::format_ident!("q"));
@@ -594,16 +593,31 @@ impl DbCrate for Sqlx {
                 None
             };
 
-            // `sqlx::query_as(QUERY).fetch` returns `Stream` trait directly, but we do not add other dependencies
-            let query_as = query.annotation.generates_returning_row().then(|| {
+            let prepare_fn = (query.annotation != Annotation::CopyFrom).then(|| {
                 quote::quote! {
-                    pub fn #query_as_def->sqlx::query::QueryAs<
-                    #lifetime_a,
+                    pub fn prepare(self)->sqlx::query::Query<
+                        'static,
+                        #database_ident,
+                        <#database_ident as sqlx::Database>::Arguments,
+                        >{
+                            let q = sqlx::query(#query_str);
+                            #query_bind
+                            #query_cache
+                            q
+                        }
+                }
+            });
+
+            // `sqlx::query_as(QUERY).fetch` returns `Stream` trait directly, but we do not add other dependencies
+            let query_as_fn = query.annotation.generates_returning_row().then(|| {
+                quote::quote! {
+                    pub fn query_as(self)->sqlx::query::QueryAs<
+                    #query_lifetime,
                     #database_ident,
                     #row_ident,
-                    <#database_ident as sqlx::Database>::Arguments<#lifetime_a>,
+                    <#database_ident as sqlx::Database>::Arguments,
                     >{
-                        let q = sqlx::query_as(self.query_str());
+                        let q = sqlx::query_as(#query_str);
                         #query_bind
                         #query_cache
                         q
@@ -651,11 +665,7 @@ impl DbCrate for Sqlx {
                         ->Result<<#database_ident as sqlx::Database>::QueryResult,sqlx::Error>
                         where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
-                            let q = sqlx::query(self.query_str());
-                            #query_bind;
-                            #query_cache;
-                            q.execute(executor).await
-
+                            self.prepare().execute(executor).await
                         }
                     }
                 }
@@ -699,13 +709,15 @@ impl DbCrate for Sqlx {
             };
 
             quote::quote! {
-                #query_as
+                #prepare_fn
+                #query_as_fn
                 #fn_tt
             }
         };
         let fetch_tt = {
-            let imp_ident = if need_lifetime {
-                quote::quote! {<#lifetime_a> #struct_ident<#lifetime_a>}
+            let ast_lifetime = &query_ast.lifetime;
+            let imp_ident = if query_ast.need_lifetime() {
+                quote::quote! {<#ast_lifetime> #struct_ident<#ast_lifetime>}
             } else {
                 quote::quote! {#struct_ident}
             };

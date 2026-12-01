@@ -40,26 +40,27 @@ serde_json = { workspace = true }
 prost-build = "0.14"
 
 [workspace.dependencies]
-postgres = { version = "0.19" }
-tokio-postgres = { version = "0.7.17" }
-deadpool-postgres = { version = "0.14" }
-postgres-types = { version = "0.2.13", features = [
+postgres = { version = "0.19.14" }
+tokio-postgres = { version = "0.7.18" }
+deadpool-postgres = { version = "0.14.2" }
+postgres-types = { version = "0.2.14", features = [
   "derive",
   "array-impls",
   "with-uuid-1",
   "with-serde_json-1",
   "with-chrono-0_4",
 ] }
-sqlx = { version = "0.8.6", features = [
+sqlx = { version = "0.9.1", features = [
   "postgres",
   "mysql",
+  "mysql-rsa",
   "sqlite",
   "runtime-tokio",
   "uuid",
   "chrono",
   "ipnet",
 ] }
-rusqlite = { version = "0.32" }
+rusqlite = { version = "0.43.0" }
 
 tokio = { version = "1.52.3", features = ["full"] }
 
