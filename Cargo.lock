@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "sqlc-gen-rust"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "convert_case",
  "prettyplease 0.3.0",
