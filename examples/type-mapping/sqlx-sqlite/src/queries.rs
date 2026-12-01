@@ -150,15 +150,22 @@ FROM mapping";
     }
 }
 impl GetMapping {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Sqlite,
         GetMappingRow,
-        <sqlx::Sqlite as sqlx::Database>::Arguments<'a>,
+        <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         q
     }
     pub async fn query_one<'e, E>(self, executor: E) -> Result<GetMappingRow, sqlx::Error>
@@ -296,14 +303,10 @@ impl<'a> InsertMapping<'a> {
     }
 }
 impl<'a> InsertMapping<'a> {
-    pub async fn execute<'e, E>(
+    pub fn prepare(
         self,
-        executor: E,
-    ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
-    where
-        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
-    {
-        let q = sqlx::query(self.query_str());
+    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.aff_integer_val);
         let q = q.bind(self.aff_real_val);
         let q = q.bind(self.aff_text_val);
@@ -335,7 +338,16 @@ impl<'a> InsertMapping<'a> {
         let q = q.bind(self.date_val);
         let q = q.bind(self.time_val);
         let q = q.bind(self.datetime_val);
-        q.execute(executor).await
+        q
+    }
+    pub async fn execute<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        self.prepare().execute(executor).await
     }
 }
 impl<'a> InsertMapping<'a> {

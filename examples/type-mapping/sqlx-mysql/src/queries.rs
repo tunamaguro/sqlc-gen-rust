@@ -89,15 +89,21 @@ FROM mapping";
     }
 }
 impl GetMapping {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::MySql,
         GetMappingRow,
-        <sqlx::MySql as sqlx::Database>::Arguments<'a>,
+        <sqlx::MySql as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         q
     }
     pub async fn query_one<'e, E>(self, executor: E) -> Result<GetMappingRow, sqlx::Error>
@@ -173,14 +179,10 @@ impl<'a> InsertMapping<'a> {
     }
 }
 impl<'a> InsertMapping<'a> {
-    pub async fn execute<'e, E>(
+    pub fn prepare(
         self,
-        executor: E,
-    ) -> Result<<sqlx::MySql as sqlx::Database>::QueryResult, sqlx::Error>
-    where
-        E: sqlx::Executor<'e, Database = sqlx::MySql>,
-    {
-        let q = sqlx::query(self.query_str());
+    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.bool_val);
         let q = q.bind(self.tinyint_val);
         let q = q.bind(self.smallint_val);
@@ -196,7 +198,16 @@ impl<'a> InsertMapping<'a> {
         let q = q.bind(self.date_val);
         let q = q.bind(self.time_val);
         let q = q.bind(self.json_val);
-        q.execute(executor).await
+        q
+    }
+    pub async fn execute<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<<sqlx::MySql as sqlx::Database>::QueryResult, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::MySql>,
+    {
+        self.prepare().execute(executor).await
     }
 }
 impl<'a> InsertMapping<'a> {

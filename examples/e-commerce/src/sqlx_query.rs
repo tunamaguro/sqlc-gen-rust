@@ -134,15 +134,25 @@ RETURNING id, username, email, hashed_password, full_name, created_at, updated_a
     }
 }
 impl<'a> CreateUser<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.username);
+        let q = q.bind(self.email);
+        let q = q.bind(self.hashed_password);
+        let q = q.bind(self.full_name);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         CreateUserRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.username);
         let q = q.bind(self.email);
         let q = q.bind(self.hashed_password);
@@ -291,15 +301,22 @@ WHERE email = $1 LIMIT 1";
     }
 }
 impl<'a> GetUserByEmail<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.email);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         GetUserByEmailRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.email);
         q
     }
@@ -391,15 +408,24 @@ OFFSET $2";
     }
 }
 impl ListUsers {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.limit);
+        let q = q.bind(self.offset);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         ListUsersRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.limit);
         let q = q.bind(self.offset);
         q
@@ -513,15 +539,27 @@ RETURNING id, category_id, name, description, price, stock_quantity, attributes,
     }
 }
 impl<'a> CreateProduct<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.category_id);
+        let q = q.bind(self.name);
+        let q = q.bind(self.description);
+        let q = q.bind(self.price);
+        let q = q.bind(self.stock_quantity);
+        let q = q.bind(self.attributes);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         CreateProductRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.category_id);
         let q = q.bind(self.name);
         let q = q.bind(self.description);
@@ -833,15 +871,23 @@ WHERE
     }
 }
 impl GetProductWithCategory {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetProductWithCategoryRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.id);
         q
     }
@@ -971,15 +1017,27 @@ OFFSET $2";
     }
 }
 impl<'a> SearchProducts<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.limit);
+        let q = q.bind(self.offset);
+        let q = q.bind(self.name);
+        let q = q.bind(self.category_ids);
+        let q = q.bind(self.min_price);
+        let q = q.bind(self.max_price);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         SearchProductsRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.limit);
         let q = q.bind(self.offset);
         let q = q.bind(self.name);
@@ -1187,15 +1245,22 @@ WHERE attributes @> $1::jsonb";
     }
 }
 impl<'a> GetProductsWithSpecificAttribute<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.column_1);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         GetProductsWithSpecificAttributeRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.column_1);
         q
     }
@@ -1253,6 +1318,15 @@ WHERE id = $1";
     }
 }
 impl UpdateProductStock {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        let q = q.bind(self.add_quantity);
+        q
+    }
     pub async fn execute<'e, E>(
         self,
         executor: E,
@@ -1260,10 +1334,7 @@ impl UpdateProductStock {
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        let q = sqlx::query(self.query_str());
-        let q = q.bind(self.id);
-        let q = q.bind(self.add_quantity);
-        q.execute(executor).await
+        self.prepare().execute(executor).await
     }
 }
 impl UpdateProductStock {
@@ -1348,15 +1419,25 @@ RETURNING id, user_id, status, total_amount, ordered_at";
     }
 }
 impl CreateOrder {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.user_id);
+        let q = q.bind(self.status);
+        let q = q.bind(self.total_amount);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         CreateOrderRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.user_id);
         let q = q.bind(self.status);
         let q = q.bind(self.total_amount);
@@ -1476,15 +1557,26 @@ RETURNING id, order_id, product_id, quantity, price_at_purchase";
     }
 }
 impl CreateOrderItem {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.order_id);
+        let q = q.bind(self.product_id);
+        let q = q.bind(self.quantity);
+        let q = q.bind(self.price_at_purchase);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         CreateOrderItemRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.order_id);
         let q = q.bind(self.product_id);
         let q = q.bind(self.quantity);
@@ -1646,15 +1738,23 @@ WHERE o.id = $1";
     }
 }
 impl GetOrderDetails {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetOrderDetailsRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.id);
         q
     }
@@ -1744,15 +1844,23 @@ WHERE oi.order_id = $1";
     }
 }
 impl ListOrderItemsByOrderId {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.order_id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         ListOrderItemsByOrderIdRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.order_id);
         q
     }
@@ -1843,15 +1951,25 @@ RETURNING id, user_id, product_id, rating, comment, created_at";
     }
 }
 impl<'a> CreateReview<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.user_id);
+        let q = q.bind(self.product_id);
+        let q = q.bind(self.rating);
+        let q = q.bind(self.comment);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         CreateReviewRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.user_id);
         let q = q.bind(self.product_id);
         let q = q.bind(self.rating);
@@ -1981,15 +2099,23 @@ GROUP BY product_id";
     }
 }
 impl GetProductAverageRating {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.product_id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetProductAverageRatingRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.product_id);
         q
     }
@@ -2086,15 +2212,22 @@ ORDER BY total_sales DESC";
     }
 }
 impl GetCategorySalesRanking {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetCategorySalesRankingRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         q
     }
     pub async fn query_many<'e, E>(
@@ -2135,6 +2268,14 @@ impl DeleteUserAndRelatedData {
     }
 }
 impl DeleteUserAndRelatedData {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        q
+    }
     pub async fn execute<'e, E>(
         self,
         executor: E,
@@ -2142,9 +2283,7 @@ impl DeleteUserAndRelatedData {
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        let q = sqlx::query(self.query_str());
-        let q = q.bind(self.id);
-        q.execute(executor).await
+        self.prepare().execute(executor).await
     }
 }
 impl DeleteUserAndRelatedData {

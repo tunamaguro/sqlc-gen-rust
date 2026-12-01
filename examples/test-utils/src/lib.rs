@@ -307,10 +307,12 @@ impl AsyncTestContext for SqlxMysqlContext {
 
         let test_db_name = generate_tmp_db();
 
-        sqlx::query(&format!("CREATE DATABASE `{test_db_name}`"))
-            .execute(&admin_pool)
-            .await
-            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE DATABASE `{test_db_name}`"
+        )))
+        .execute(&admin_pool)
+        .await
+        .unwrap();
 
         admin_pool.close().await;
 
@@ -332,10 +334,13 @@ impl AsyncTestContext for SqlxMysqlContext {
         let admin_url = format!("mysql://{user}:{password}@{host}:{port}/mysql");
         let admin_pool = sqlx::MySqlPool::connect(&admin_url).await.unwrap();
 
-        sqlx::query(&format!("DROP DATABASE `{}`", self.db_name))
-            .execute(&admin_pool)
-            .await
-            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DROP DATABASE `{}`",
+            self.db_name
+        )))
+        .execute(&admin_pool)
+        .await
+        .unwrap();
 
         admin_pool.close().await;
     }

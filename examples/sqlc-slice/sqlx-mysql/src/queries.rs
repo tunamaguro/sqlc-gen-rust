@@ -34,15 +34,23 @@ ORDER BY id";
     }
 }
 impl<'a> ListAuthorsByIDs<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = q.persistent(false);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::MySql,
         ListAuthorsByIDsRow,
-        <sqlx::MySql as sqlx::Database>::Arguments<'a>,
+        <sqlx::MySql as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
@@ -133,15 +141,24 @@ ORDER BY id";
     }
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = q.persistent(false);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::MySql,
         ListAuthorsByTwoIdListsRow,
-        <sqlx::MySql as sqlx::Database>::Arguments<'a>,
+        <sqlx::MySql as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
@@ -261,15 +278,26 @@ ORDER BY id";
     }
 }
 impl<'a> ListAuthorsByIDsMixed<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = q.bind(self.id);
+        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = q.bind(self.name);
+        let q = q.persistent(false);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::MySql,
         ListAuthorsByIDsMixedRow,
-        <sqlx::MySql as sqlx::Database>::Arguments<'a>,
+        <sqlx::MySql as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.id);
         let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
@@ -393,6 +421,14 @@ WHERE id IN (/*SLICE:ids*/?)";
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+        let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = q.persistent(false);
+        q
+    }
     pub async fn execute<'e, E>(
         self,
         executor: E,
@@ -400,10 +436,7 @@ impl<'a> DeleteAuthorsByIDs<'a> {
     where
         E: sqlx::Executor<'e, Database = sqlx::MySql>,
     {
-        let q = sqlx::query(self.query_str());
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
-        let q = q.persistent(false);
-        q.execute(executor).await
+        self.prepare().execute(executor).await
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {

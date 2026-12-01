@@ -98,15 +98,23 @@ WHERE id = $1 LIMIT 1";
     }
 }
 impl GetAuthor {
-    pub fn query_as<'a>(
-        &'a self,
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        q
+    }
+    pub fn query_as(
+        self,
     ) -> sqlx::query::QueryAs<
-        'a,
+        'static,
         sqlx::Postgres,
         GetAuthorRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.id);
         q
     }
@@ -173,15 +181,24 @@ impl<'a> CreateAuthors<'a> {
     }
 }
 impl<'a> CreateAuthors<'a> {
+    pub fn prepare(
+        self,
+    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+        let q = sqlx::query(Self::QUERY);
+        let q = q.bind(self.id);
+        let q = q.bind(self.name);
+        let q = q.bind(self.bio);
+        q
+    }
     pub fn query_as(
-        &'a self,
+        self,
     ) -> sqlx::query::QueryAs<
         'a,
         sqlx::Postgres,
         CreateAuthorsRow,
-        <sqlx::Postgres as sqlx::Database>::Arguments<'a>,
+        <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(self.query_str());
+        let q = sqlx::query_as(Self::QUERY);
         let q = q.bind(self.id);
         let q = q.bind(self.name);
         let q = q.bind(self.bio);
