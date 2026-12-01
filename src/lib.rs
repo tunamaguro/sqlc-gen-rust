@@ -225,7 +225,7 @@ pub(crate) fn normalize_str(value: &str) -> String {
 }
 
 pub(crate) fn value_ident(ident: &str) -> syn::Ident {
-    let ident = normalize_str(ident).to_case(Case::Pascal);
+    let ident = normalize_str(ident).remove_empty().to_case(Case::Pascal);
     quote::format_ident!("{}", ident)
 }
 
@@ -243,7 +243,7 @@ pub(crate) fn field_ident(ident: &str) -> syn::Ident {
         "typeof", "unsized", "virtual", "yield",
     ];
 
-    let ident = normalize_str(ident).to_case(Case::Snake);
+    let ident = normalize_str(ident).remove_empty().to_case(Case::Snake);
 
     match ident.as_str() {
         "" | "_" => quote::format_ident!("column_"),
@@ -388,11 +388,11 @@ pub fn try_main() -> Result<(), Error> {
         db_type.insert_db_type(
             &e.name,
             RsType::new(
-                syn::TypePath {
+                syn::Type::Path(syn::TypePath {
+                    attrs: Vec::new(),
                     qself: None,
-                    path: e.ident().clone().into(),
-                }
-                .into(),
+                    path: e.ident().into(),
+                }),
                 None,
                 true,
             ),
