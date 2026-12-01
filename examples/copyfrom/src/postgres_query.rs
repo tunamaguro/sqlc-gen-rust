@@ -85,12 +85,6 @@ impl<'a> GetAuthorBuilder<'a, (i64,)> {
         GetAuthor { id }
     }
 }
-pub struct CreateAuthorsRow {}
-impl CreateAuthorsRow {
-    pub fn from_row(row: &postgres::Row) -> Result<Self, postgres::Error> {
-        Ok(Self {})
-    }
-}
 pub struct CreateAuthors<'a> {
     id: i64,
     name: &'a str,

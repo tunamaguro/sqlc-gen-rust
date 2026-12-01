@@ -562,7 +562,7 @@ pub(crate) enum Annotation {
 
 impl Annotation {
     pub(crate) fn generates_returning_row(self) -> bool {
-        self != Self::Exec
+        (self != Self::Exec) && (self != Self::CopyFrom)
     }
 }
 
