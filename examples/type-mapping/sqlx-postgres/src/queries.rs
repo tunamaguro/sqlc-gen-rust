@@ -274,13 +274,13 @@ impl GetMapping {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetMappingRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetMappingRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<GetMappingRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<GetMappingRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -423,7 +423,7 @@ impl<'a> InsertMapping<'a> {
 }
 impl<'a> InsertMapping<'a> {
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where

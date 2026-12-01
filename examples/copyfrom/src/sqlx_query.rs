@@ -110,13 +110,13 @@ impl GetAuthor {
         let q = q.bind(self.id);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {

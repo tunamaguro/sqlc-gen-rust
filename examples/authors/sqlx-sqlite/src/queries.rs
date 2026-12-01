@@ -47,13 +47,13 @@ impl GetAuthor {
         let q = q.bind(self.id);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
@@ -130,7 +130,7 @@ impl ListAuthors {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub async fn query_many<'e, E>(&self, executor: E) -> Result<Vec<ListAuthorsRow>, sqlx::Error>
+    pub async fn query_many<'e, E>(self, executor: E) -> Result<Vec<ListAuthorsRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
@@ -194,7 +194,7 @@ impl<'a> CreateAuthor<'a> {
         q
     }
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
     where
@@ -256,7 +256,7 @@ WHERE id = ?";
 }
 impl DeleteAuthor {
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Sqlite as sqlx::Database>::QueryResult, sqlx::Error>
     where

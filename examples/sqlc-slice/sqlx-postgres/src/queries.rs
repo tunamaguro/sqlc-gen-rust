@@ -109,7 +109,7 @@ impl<'a> ListAuthorsByIDs<'a> {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<ListAuthorsByIDsRow>, sqlx::Error>
     where
@@ -193,7 +193,7 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<ListAuthorsByTwoIdListsRow>, sqlx::Error>
     where
@@ -296,7 +296,7 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<ListAuthorsByIDsMixedRow>, sqlx::Error>
     where
@@ -398,7 +398,7 @@ WHERE id = ANY($1::bigint[])";
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where

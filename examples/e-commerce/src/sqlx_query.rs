@@ -149,13 +149,13 @@ impl<'a> CreateUser<'a> {
         let q = q.bind(self.full_name);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateUserRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<CreateUserRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<CreateUserRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<CreateUserRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -303,14 +303,14 @@ impl<'a> GetUserByEmail<'a> {
         let q = q.bind(self.email);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetUserByEmailRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetUserByEmailRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<GetUserByEmailRow>, sqlx::Error>
     where
@@ -404,7 +404,7 @@ impl ListUsers {
         let q = q.bind(self.offset);
         q
     }
-    pub async fn query_many<'e, E>(&self, executor: E) -> Result<Vec<ListUsersRow>, sqlx::Error>
+    pub async fn query_many<'e, E>(self, executor: E) -> Result<Vec<ListUsersRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -530,14 +530,14 @@ impl<'a> CreateProduct<'a> {
         let q = q.bind(self.attributes);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateProductRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<CreateProductRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<CreateProductRow>, sqlx::Error>
     where
@@ -846,7 +846,7 @@ impl GetProductWithCategory {
         q
     }
     pub async fn query_one<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<GetProductWithCategoryRow, sqlx::Error>
     where
@@ -855,7 +855,7 @@ impl GetProductWithCategory {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<GetProductWithCategoryRow>, sqlx::Error>
     where
@@ -988,10 +988,7 @@ impl<'a> SearchProducts<'a> {
         let q = q.bind(self.max_price);
         q
     }
-    pub async fn query_many<'e, E>(
-        &self,
-        executor: E,
-    ) -> Result<Vec<SearchProductsRow>, sqlx::Error>
+    pub async fn query_many<'e, E>(self, executor: E) -> Result<Vec<SearchProductsRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -1203,7 +1200,7 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, sqlx::Error>
     where
@@ -1257,7 +1254,7 @@ WHERE id = $1";
 }
 impl UpdateProductStock {
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where
@@ -1365,13 +1362,13 @@ impl CreateOrder {
         let q = q.bind(self.total_amount);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateOrderRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<CreateOrderRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(&self, executor: E) -> Result<Option<CreateOrderRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<CreateOrderRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -1494,14 +1491,14 @@ impl CreateOrderItem {
         let q = q.bind(self.price_at_purchase);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateOrderItemRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<CreateOrderItemRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<CreateOrderItemRow>, sqlx::Error>
     where
@@ -1661,14 +1658,14 @@ impl GetOrderDetails {
         let q = q.bind(self.id);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<GetOrderDetailsRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetOrderDetailsRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<GetOrderDetailsRow>, sqlx::Error>
     where
@@ -1760,7 +1757,7 @@ impl ListOrderItemsByOrderId {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<ListOrderItemsByOrderIdRow>, sqlx::Error>
     where
@@ -1861,16 +1858,13 @@ impl<'a> CreateReview<'a> {
         let q = q.bind(self.comment);
         q
     }
-    pub async fn query_one<'e, E>(&self, executor: E) -> Result<CreateReviewRow, sqlx::Error>
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<CreateReviewRow, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         self.query_as().fetch_one(executor).await
     }
-    pub async fn query_opt<'e, E>(
-        &self,
-        executor: E,
-    ) -> Result<Option<CreateReviewRow>, sqlx::Error>
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<CreateReviewRow>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
@@ -2000,7 +1994,7 @@ impl GetProductAverageRating {
         q
     }
     pub async fn query_one<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<GetProductAverageRatingRow, sqlx::Error>
     where
@@ -2009,7 +2003,7 @@ impl GetProductAverageRating {
         self.query_as().fetch_one(executor).await
     }
     pub async fn query_opt<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Option<GetProductAverageRatingRow>, sqlx::Error>
     where
@@ -2104,7 +2098,7 @@ impl GetCategorySalesRanking {
         q
     }
     pub async fn query_many<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<Vec<GetCategorySalesRankingRow>, sqlx::Error>
     where
@@ -2142,7 +2136,7 @@ impl DeleteUserAndRelatedData {
 }
 impl DeleteUserAndRelatedData {
     pub async fn execute<'e, E>(
-        &self,
+        self,
         executor: E,
     ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where

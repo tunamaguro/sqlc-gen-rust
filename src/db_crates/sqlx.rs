@@ -617,14 +617,14 @@ impl DbCrate for Sqlx {
                 (_, Annotation::One) => {
                     // See https://docs.rs/sqlx/latest/sqlx/trait.Acquire.html
                     quote::quote! {
-                        pub async fn query_one<#lifetime_executor,E>(&self,executor:E)
+                        pub async fn query_one<#lifetime_executor,E>(self,executor:E)
                         ->Result<#row_ident,sqlx::Error>
                         where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
                             self.query_as().fetch_one(executor).await
                         }
 
-                        pub async fn query_opt<#lifetime_executor,E>(&self,executor:E)
+                        pub async fn query_opt<#lifetime_executor,E>(self,executor:E)
                         ->Result<Option<#row_ident>,sqlx::Error>
                         where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
@@ -636,7 +636,7 @@ impl DbCrate for Sqlx {
                     let row_ident = row.struct_ident();
 
                     quote::quote! {
-                        pub async fn query_many<#lifetime_executor,E>(&self,executor:E)
+                        pub async fn query_many<#lifetime_executor,E>(self,executor:E)
                         ->Result<Vec<#row_ident>,sqlx::Error>
                         where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
@@ -647,7 +647,7 @@ impl DbCrate for Sqlx {
                 }
                 (_, Annotation::Exec | Annotation::ExecResult | Annotation::ExecRows) => {
                     quote::quote! {
-                        pub async fn execute<#lifetime_executor,E>(&self,executor:E)
+                        pub async fn execute<#lifetime_executor,E>(self,executor:E)
                         ->Result<<#database_ident as sqlx::Database>::QueryResult,sqlx::Error>
                         where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
