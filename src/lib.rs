@@ -230,8 +230,29 @@ pub(crate) fn value_ident(ident: &str) -> syn::Ident {
 }
 
 pub(crate) fn field_ident(ident: &str) -> syn::Ident {
+    /// https://doc.rust-lang.org/reference/keywords.html#r-lex.keywords.strict
+    const STRICT_KEYWORDS: &[&str] = &[
+        "_", "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
+        "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move",
+        "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait",
+        "true", "type", "unsafe", "use", "where", "while",
+    ];
+    /// https://doc.rust-lang.org/reference/keywords.html#r-lex.keywords.reserved
+    const RESERVED_KEYWORDS: &[&str] = &[
+        "abstract", "become", "box", "do", "final", "gen", "macro", "override", "priv", "try",
+        "typeof", "unsized", "virtual", "yield",
+    ];
+
     let ident = normalize_str(ident).to_case(Case::Snake);
-    quote::format_ident!("{}", ident)
+
+    match ident.as_str() {
+        "" | "_" => quote::format_ident!("column_"),
+        "crate" | "self" | "super" => quote::format_ident!("{}_", ident),
+        name if STRICT_KEYWORDS.contains(&name) || RESERVED_KEYWORDS.contains(&name) => {
+            quote::format_ident!("r#{}", ident)
+        }
+        _ => quote::format_ident!("{}", ident),
+    }
 }
 
 #[derive(Debug, Clone, serde::Deserialize, Default)]
