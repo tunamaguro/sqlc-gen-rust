@@ -33,9 +33,8 @@ sql:
 - [rusqlite](https://docs.rs/rusqlite/latest/rusqlite/)
 
 > [!NOTE]
-> SQLite uses dynamic typing. Columns with **NUMERIC affinity** may store values as **INTEGER** when they can be represented exactly as integers. 
+> SQLite uses dynamic typing. Columns with **NUMERIC affinity** may store values as **INTEGER** when they can be represented exactly as integers.
 > For example, `13.0` may be stored as `13`. The generated code always reads NUMERIC as `f64` (`REAL`), so decoding can fail with a type mismatch when SQLite returns an integer. See the [SQLite type affinity docs](https://www.sqlite.org/datatype3.html) and the [`sqlx` type mapping docs](https://docs.rs/sqlx/latest/sqlx/sqlite/types/index.html) for details.
-
 
 ## Example
 
@@ -139,23 +138,23 @@ See below for examples with other supported crates.
 
 ### Query Annotations
 
-| crate             | `:exec` | `:execlastid` | `:many` | `:one` | `:copyfrom` |
+| crate | `:exec` | `:execlastid` | `:many` | `:one` | `:copyfrom` |
 | ----------------- | ------- | ------------- | ------- | ------ | ------------ |
-| postgres          | ✅       | ❌             | ✅       | ✅      | ❌            |
-| tokio-postgres    | ✅       | ❌             | ✅       | ✅      | ✅            |
-| deadpool-postgres | ✅       | ❌             | ✅       | ✅      | ✅            |
-| sqlx-postgres     | ✅       | ❌             | ✅       | ✅      | ✅            |
-| sqlx-mysql        | ✅       | ❌             | ✅       | ✅      | ❌            |
-| sqlx-sqlite       | ✅       | ❌             | ✅       | ✅      | ❌            |
+| postgres | ✅ | ❌ | ✅ | ✅ | ❌ |
+| tokio-postgres | ✅ | ❌ | ✅ | ✅ | ✅ |
+| deadpool-postgres | ✅ | ❌ | ✅ | ✅ | ✅ |
+| sqlx-postgres | ✅ | ❌ | ✅ | ✅ | ✅ |
+| sqlx-mysql | ✅ | ❌ | ✅ | ✅ | ❌ |
+| sqlx-sqlite | ✅ | ❌ | ✅ | ✅ | ❌ |
 
 ### Macros
 
-| Macro        | Status |
+| Macro | Status |
 | ------------ | ------ |
-| `sqlc.arg`   | ✅      |
-| `sqlc.embed` | ❌      |
-| `sqlc.narg`  | ✅      |
-| `sqlc.slice` | ✅      |
+| `sqlc.arg` | ✅ |
+| `sqlc.embed` | ❌ |
+| `sqlc.narg` | ✅ |
+| `sqlc.slice` | ✅ |
 
 ## Options
 
@@ -163,7 +162,7 @@ See below for examples with other supported crates.
 
 The crate used in the generated code. Default is `tokio-postgres`. Available values are below.
 
-- `postgres` 
+- `postgres`
 - `tokio-postgres`
 - `deadpool-postgres`
 - `sqlx-postgres`
@@ -214,8 +213,8 @@ The value accepts either a string or an array of strings. When using an array, i
 Keys are treated as path segments separated by `.` and searched in the following order:
 
 1. Full match
-2. Suffix match (e.g., `.authors.id` -> `.id`)
-3. Fallback `.`
+1. Suffix match (e.g., `.authors.id` -> `.id`)
+1. Fallback `.`
 
 #### `row_attributes`
 
@@ -227,7 +226,7 @@ Note that `row_attributes` effectively has only these two levels: `.{QueryName}`
 `column_attributes` are searched in two steps, and **Query-specific rules always win**:
 
 1. Query scope: search with `.{QueryName}.{FieldName}`
-2. Table scope (only if step 1 has no match): search with `.{TableName}.{ColumnName}`
+1. Table scope (only if step 1 has no match): search with `.{TableName}.{ColumnName}`
 
 Both steps use the same PathMap rules (full match -> suffix match -> `.`).
 
@@ -255,10 +254,10 @@ sql:
             .GetAuthor.id: "#[doc=\"apply to GetAuthor's id column\"]"
 ```
 
-### `enum_derives` 
+### `enum_derives`
 
 Add additional items to the `#[derive(...)]` attribute for generated enums.
-Each field accepts an array of derive paths as strings. 
+Each field accepts an array of derive paths as strings.
 
 ```yaml
 sql:

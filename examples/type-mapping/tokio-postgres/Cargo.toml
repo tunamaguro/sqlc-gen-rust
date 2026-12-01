@@ -8,7 +8,7 @@ postgres-types = { workspace = true }
 postgres = { workspace = true }
 deadpool-postgres = { workspace = true }
 tokio-postgres = { workspace = true }
-sqlx = { workspace = true}
+sqlx = { workspace = true }
 
 chrono = { workspace = true }
 uuid = { workspace = true }

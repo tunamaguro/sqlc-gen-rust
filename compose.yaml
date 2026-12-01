@@ -1,19 +1,26 @@
 services:
-  dev:
-    build:
-      dockerfile: Dockerfile
-    command: /bin/sh -c "while sleep 1000; do :; done"
-    volumes:
-      - .:/workspace:cached
   postgres:
-    image: postgres:17.0-bookworm
+    image: docker.io/library/postgres:19.0-bookworm
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: root
       POSTGRES_PASSWORD: password
       POSTGRES_DB: app
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "root", "-d", "app"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
   mysql:
-    image: mysql:9.4
+    image: docker.io/library/mysql:26.10.0.1
+    ports:
+      - "127.0.0.1:3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: password
       MYSQL_DATABASE: app
-      
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
