@@ -546,7 +546,7 @@ impl DbCrate for Sqlx {
                 #ident
             }
         });
-        
+
         let original_name = &enum_type.name;
         let enum_name = enum_type.ident();
         let attributes = &enum_type.attributes;
