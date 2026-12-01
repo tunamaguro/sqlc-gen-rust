@@ -279,7 +279,8 @@ struct Config {
     debug: bool,
     #[serde(flatten)]
     return_row_attributes: query::ReturnRowAttributes,
-    enum_derives: Vec<String>,
+    #[serde(deserialize_with = "query::deserialize_path_map")]
+    enum_attributes: path_map::PathMap<proc_macro2::TokenStream>,
 }
 
 impl Default for Config {
@@ -290,7 +291,7 @@ impl Default for Config {
             overrides: Default::default(),
             debug: false,
             return_row_attributes: Default::default(),
-            enum_derives: Vec::new(),
+            enum_attributes: Default::default(),
         }
     }
 }
@@ -368,21 +369,11 @@ pub fn try_main() -> Result<(), Error> {
         }
     }
 
-    let enum_derives = config
-        .enum_derives
-        .iter()
-        .map(|d| syn::parse_str::<syn::Path>(d).map_err(|e| Error::any(e.into())))
-        .collect::<Result<Vec<_>, _>>()?;
-
-    let mut defined_enums = request
+    let defined_enums = request
         .catalog
         .as_ref()
-        .map(collect_enums)
+        .map(|catalog| collect_enums(catalog, &config.enum_attributes))
         .unwrap_or_default();
-
-    for e in &mut defined_enums {
-        e.derives = enum_derives.clone();
-    }
 
     for e in &defined_enums {
         db_type.insert_db_type(

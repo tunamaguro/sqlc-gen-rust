@@ -396,8 +396,8 @@ pub(crate) struct DbEnum {
     /// ```
     pub(crate) values: Vec<String>,
 
-    /// additional derives for enum
-    pub(crate) derives: Vec<syn::Path>,
+    /// Additional attributes for the generated enum.
+    pub(crate) attributes: Option<proc_macro2::TokenStream>,
 }
 
 impl DbEnum {
@@ -406,7 +406,10 @@ impl DbEnum {
     }
 }
 
-pub(crate) fn collect_enums(catalog: &plugin::Catalog) -> Vec<DbEnum> {
+pub(crate) fn collect_enums(
+    catalog: &plugin::Catalog,
+    enum_attributes: &crate::path_map::PathMap<proc_macro2::TokenStream>,
+) -> Vec<DbEnum> {
     let mut res = vec![];
 
     for schema in &catalog.schemas {
@@ -414,7 +417,9 @@ pub(crate) fn collect_enums(catalog: &plugin::Catalog) -> Vec<DbEnum> {
             let db_enum = DbEnum {
                 name: s_enum.name.clone(),
                 values: s_enum.vals.clone(),
-                derives: Vec::new(),
+                attributes: enum_attributes
+                    .find_best_match(&format!(".{}", s_enum.name))
+                    .cloned(),
             };
             res.push(db_enum);
         }
@@ -432,7 +437,7 @@ pub(crate) struct ColumnField {
     pub(crate) attribute: Option<proc_macro2::TokenStream>,
 }
 
-fn deserialize_path_map<'de, D>(
+pub(crate) fn deserialize_path_map<'de, D>(
     deserializer: D,
 ) -> Result<crate::path_map::PathMap<proc_macro2::TokenStream>, D::Error>
 where

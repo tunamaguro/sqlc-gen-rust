@@ -201,7 +201,7 @@ sql:
               rs_type: serde_json::Value
 ```
 
-### `row_attributes` / `column_attributes`
+### `row_attributes` / `column_attributes` / `enum_attributes`
 
 Inserts an arbitrary sequence of tokens immediately **before** the generated item that matches the path.
 Common usage includes adding Rust attributes (e.g. `#[derive(...)]`, `#[serde(...)]`, etc.).
@@ -254,10 +254,11 @@ sql:
             .GetAuthor.id: "#[doc=\"apply to GetAuthor's id column\"]"
 ```
 
-### `enum_derives`
+#### `enum_attributes`
 
-Add additional items to the `#[derive(...)]` attribute for generated enums.
-Each field accepts an array of derive paths as strings.
+Use the SQL enum name as the key (e.g., `.order_status` for `CREATE TYPE order_status AS ENUM`).
+The generator uses the attributes at `.` when there is no enum-specific match.
+To migrate from `enum_derives`, put the previous derive paths inside a `#[derive(...)]` attribute at `.`.
 
 ```yaml
 sql:
@@ -265,9 +266,11 @@ sql:
       - plugin: sqlc-gen-rust
         out: examples/e-commerce/src
         options:
-          enum_derives: 
-            - serde::Serialize
-            - serde::Deserialize
+          enum_attributes:
+            .: "#[derive(serde::Serialize, serde::Deserialize)]"
+            .order_status:
+              - "#[derive(serde::Serialize, serde::Deserialize)]"
+              - '#[serde(rename_all = "snake_case")]'
 ```
 
 ### `output`
