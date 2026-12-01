@@ -426,6 +426,8 @@ pub(crate) fn collect_enums(catalog: &plugin::Catalog) -> Vec<DbEnum> {
 pub(crate) struct ColumnField {
     /// normalized field name
     pub(crate) name: syn::Ident,
+    /// original column name supplied by sqlc
+    name_original: String,
     pub(crate) typ: RsColType,
     pub(crate) attribute: Option<proc_macro2::TokenStream>,
 }
@@ -515,10 +517,12 @@ impl ReturningRows {
 
         let fields = column_names
             .into_iter()
+            .zip(&query.columns)
             .zip(column_types)
             .zip(column_attributes)
-            .map(|((col_name, col_type), col_attribute)| ColumnField {
+            .map(|(((col_name, col), col_type), col_attribute)| ColumnField {
                 name: col_name,
+                name_original: col.name.clone(),
                 typ: col_type,
                 attribute: col_attribute.cloned(),
             })
@@ -634,7 +638,6 @@ fn make_raw_string_literal(s: &str) -> proc_macro2::TokenStream {
 
 pub(crate) struct Query {
     pub(crate) fields: Vec<ColumnField>,
-    sql_param_names: Vec<String>,
 
     pub(crate) annotation: Annotation,
     pub(crate) insert_table: Option<String>,
@@ -674,30 +677,27 @@ impl Query {
             .into_iter()
             .map(|s| field_ident(&s));
 
-        let param_types = columns
-            .iter()
-            .map(|col| RsColType::new_with_type(db_type, col))
-            .collect::<Result<Vec<_>, _>>()?;
-
         let fields = param_names
-            .zip(param_types)
-            .map(|(par_name, par_type)| ColumnField {
-                name: par_name,
-                typ: par_type,
-                attribute: None,
+            .zip(columns.iter().copied())
+            .map(|(name, col)| {
+                let typ = RsColType::new_with_type(db_type, col)?;
+                Ok(ColumnField {
+                    name,
+                    name_original: col.name.clone(),
+                    typ,
+                    attribute: None,
+                })
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, QueryError>>()?;
 
         let annotation = query.cmd.parse::<Annotation>().stacked()?;
         let query_name = query.name.to_string();
 
         let query_str = query.text.clone();
         let insert_table = query.insert_into_table.as_ref().map(|t| t.name.clone());
-        let sql_param_names = columns.iter().map(|col| col.name.clone()).collect();
 
         Ok(Self {
             fields,
-            sql_param_names,
             annotation,
             insert_table,
             query_name,
@@ -711,8 +711,8 @@ impl Query {
                 let params = self
                     .fields
                     .iter()
-                    .zip(&self.sql_param_names)
-                    .map(|(field, sql_name)| {
+                    .map(|field| {
+                        let sql_name = &field.name_original;
                         if field.name == sql_name.as_str() {
                             sql_name.clone()
                         } else {
