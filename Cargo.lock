@@ -63,31 +63,18 @@ name = "authors-deadpool-postgres"
 version = "0.1.0"
 dependencies = [
  "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
 name = "authors-postgres"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
  "postgres",
- "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
- "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -95,74 +82,48 @@ name = "authors-rusqlite"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
- "serde_json",
  "test-context",
  "test-utils",
- "uuid",
 ]
 
 [[package]]
 name = "authors-sqlx-mysql"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
 name = "authors-sqlx-postgres"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
 name = "authors-sqlx-sqlite"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
 name = "authors-tokio-postgres"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
  "tokio",
  "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -199,16 +160,10 @@ dependencies = [
 name = "booktest"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
  "postgres",
  "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
- "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -304,14 +259,11 @@ version = "0.1.0"
 dependencies = [
  "deadpool-postgres",
  "postgres",
- "postgres-types",
- "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
  "tokio",
  "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -950,15 +902,9 @@ name = "jets"
 version = "0.1.0"
 dependencies = [
  "deadpool-postgres",
- "postgres",
- "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -1103,16 +1049,11 @@ checksum = "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d"
 name = "ondeck"
 version = "0.1.0"
 dependencies = [
- "deadpool-postgres",
- "postgres",
  "postgres-types",
- "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
  "tokio",
  "tokio-postgres",
- "uuid",
 ]
 
 [[package]]
@@ -2109,7 +2050,6 @@ dependencies = [
  "test-context",
  "test-utils",
  "tokio",
- "uuid",
 ]
 
 [[package]]
@@ -2117,15 +2057,11 @@ name = "type-mapping-sqlx-postgres"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "deadpool-postgres",
- "postgres",
- "postgres-types",
  "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
  "tokio",
- "tokio-postgres",
  "uuid",
 ]
 
@@ -2134,7 +2070,6 @@ name = "type-mapping-sqlx-sqlite"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "serde_json",
  "sqlx",
  "test-context",
  "test-utils",
@@ -2146,11 +2081,8 @@ name = "type-mapping-tokio-postgres"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "deadpool-postgres",
- "postgres",
  "postgres-types",
  "serde_json",
- "sqlx",
  "test-context",
  "test-utils",
  "tokio",
