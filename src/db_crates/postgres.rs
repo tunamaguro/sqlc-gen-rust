@@ -212,7 +212,6 @@ impl DbCrate for Postgres {
         }
     }
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
-        let derives = &enum_type.derives;
         let fields = enum_type
             .values
             .iter()
@@ -227,13 +226,10 @@ impl DbCrate for Postgres {
 
         let original_name = &enum_type.name;
         let enum_name = enum_type.ident();
-        let derive_tt = if derives.is_empty() {
-            quote::quote! {#[derive(Debug,Clone,Copy, postgres_types::ToSql, postgres_types::FromSql)]}
-        } else {
-            quote::quote! {#[derive(Debug,Clone,Copy, postgres_types::ToSql, postgres_types::FromSql, #(#derives),*)]}
-        };
+        let attributes = &enum_type.attributes;
         quote::quote! {
-            #derive_tt
+            #attributes
+            #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
             #[postgres(name = #original_name)]
             pub enum #enum_name {
                 #(#fields,)*

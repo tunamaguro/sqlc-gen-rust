@@ -539,7 +539,6 @@ impl DbCrate for Sqlx {
     }
 
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
-        let derives = &enum_type.derives;
         let fields = enum_type.values.iter().map(|field| {
             let ident = value_ident(field);
             quote::quote! {
@@ -550,13 +549,10 @@ impl DbCrate for Sqlx {
 
         let original_name = &enum_type.name;
         let enum_name = enum_type.ident();
-        let derive_tt = if derives.is_empty() {
-            quote::quote! {#[derive(Debug,Clone,Copy, sqlx::Type)]}
-        } else {
-            quote::quote! {#[derive(Debug,Clone,Copy, sqlx::Type, #(#derives),*)]}
-        };
+        let attributes = &enum_type.attributes;
         quote::quote! {
-            #derive_tt
+            #attributes
+            #[derive(Debug, Clone, Copy, sqlx::Type)]
             #[sqlx(type_name = #original_name)]
             pub enum #enum_name {
                 #(#fields,)*

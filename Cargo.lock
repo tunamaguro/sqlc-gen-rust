@@ -458,6 +458,7 @@ dependencies = [
  "futures",
  "postgres",
  "postgres-types",
+ "serde",
  "serde_json",
  "sqlx",
  "test-context",

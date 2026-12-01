@@ -13,6 +13,16 @@ mod tests {
     use test_context::test_context;
     use test_utils::*;
 
+    #[test]
+    fn order_status_json() {
+        use tokio_query::OrderStatus;
+
+        let json = serde_json::to_string(&OrderStatus::Shipped).unwrap();
+        assert_eq!(json, r#""shipped""#);
+        let status: OrderStatus = serde_json::from_str(&json).unwrap();
+        assert!(matches!(status, OrderStatus::Shipped));
+    }
+
     fn migrate_db_postgres(client: &mut impl postgres::GenericClient) {
         client.batch_execute(include_str!("../schema.sql")).unwrap();
     }

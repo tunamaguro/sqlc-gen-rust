@@ -3,6 +3,8 @@
 //! sqlc-gen-rust version: v0.1.13
 
 use tokio_postgres::types::ToSql;
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "order_status")]
 pub enum OrderStatus {
