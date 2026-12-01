@@ -274,31 +274,17 @@ impl GetMapping {
         let q = sqlx::query_as(self.query_str());
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetMappingRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetMappingRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetMappingRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<GetMappingRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetMapping {
@@ -436,55 +422,50 @@ impl<'a> InsertMapping<'a> {
     }
 }
 impl<'a> InsertMapping<'a> {
-    pub fn execute<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.bool_val);
-            let q = q.bind(self.bool_array_val);
-            let q = q.bind(self.char_val);
-            let q = q.bind(self.smallint_val);
-            let q = q.bind(self.int_val);
-            let q = q.bind(self.int_nullable_val);
-            let q = q.bind(self.oid_val);
-            let q = q.bind(self.bigint_val);
-            let q = q.bind(self.real_val);
-            let q = q.bind(self.double_val);
-            let q = q.bind(self.text_val);
-            let q = q.bind(self.text_nullable_val);
-            let q = q.bind(self.bytea_val);
-            let q = q.bind(self.hstore_val);
-            let q = q.bind(self.timestamp_val);
-            let q = q.bind(self.timestamptz_val);
-            let q = q.bind(self.date_val);
-            let q = q.bind(self.time_val);
-            let q = q.bind(self.inet_val);
-            let q = q.bind(self.json_val);
-            let q = q.bind(self.jsonb_val);
-            let q = q.bind(self.uuid_val);
-            let q = q.bind(self.enum_val);
-            let q = q.bind(self.composite_val);
-            let q = q.bind(self.money_val);
-            let q = q.bind(self.ltree_val);
-            let q = q.bind(self.lquery_val);
-            let q = q.bind(self.cube_val);
-            let q = q.bind(self.point_val);
-            let q = q.bind(self.line_val);
-            let q = q.bind(self.lseg_val);
-            let q = q.bind(self.box_val);
-            let q = q.bind(self.path_val);
-            let q = q.bind(self.polygon_val);
-            let q = q.bind(self.circle_val);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.bool_val);
+        let q = q.bind(self.bool_array_val);
+        let q = q.bind(self.char_val);
+        let q = q.bind(self.smallint_val);
+        let q = q.bind(self.int_val);
+        let q = q.bind(self.int_nullable_val);
+        let q = q.bind(self.oid_val);
+        let q = q.bind(self.bigint_val);
+        let q = q.bind(self.real_val);
+        let q = q.bind(self.double_val);
+        let q = q.bind(self.text_val);
+        let q = q.bind(self.text_nullable_val);
+        let q = q.bind(self.bytea_val);
+        let q = q.bind(self.hstore_val);
+        let q = q.bind(self.timestamp_val);
+        let q = q.bind(self.timestamptz_val);
+        let q = q.bind(self.date_val);
+        let q = q.bind(self.time_val);
+        let q = q.bind(self.inet_val);
+        let q = q.bind(self.json_val);
+        let q = q.bind(self.jsonb_val);
+        let q = q.bind(self.uuid_val);
+        let q = q.bind(self.enum_val);
+        let q = q.bind(self.composite_val);
+        let q = q.bind(self.money_val);
+        let q = q.bind(self.ltree_val);
+        let q = q.bind(self.lquery_val);
+        let q = q.bind(self.cube_val);
+        let q = q.bind(self.point_val);
+        let q = q.bind(self.line_val);
+        let q = q.bind(self.lseg_val);
+        let q = q.bind(self.box_val);
+        let q = q.bind(self.path_val);
+        let q = q.bind(self.polygon_val);
+        let q = q.bind(self.circle_val);
+        q.execute(executor).await
     }
 }
 impl<'a> InsertMapping<'a> {

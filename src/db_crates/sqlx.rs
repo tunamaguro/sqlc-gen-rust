@@ -611,40 +611,24 @@ impl DbCrate for Sqlx {
                 }
             });
 
-            let lifetime_b = syn::Lifetime::new("'b", proc_macro2::Span::call_site());
-
-            let lifetime_generic = if need_lifetime {
-                quote::quote! {#lifetime_b  }
-            } else {
-                quote::quote! {#lifetime_a, #lifetime_b }
-            };
+            let lifetime_executor = syn::Lifetime::new("'e", proc_macro2::Span::call_site());
 
             let fn_tt = match (self, query.annotation) {
                 (_, Annotation::One) => {
                     // See https://docs.rs/sqlx/latest/sqlx/trait.Acquire.html
                     quote::quote! {
-                        pub fn query_one<#lifetime_generic,A>(&#lifetime_a self,conn:A)
-                        ->impl Future<Output=Result<#row_ident,sqlx::Error>> + Send + #lifetime_a
-                        where A: sqlx::Acquire<#lifetime_b, Database = #database_ident> + Send + #lifetime_a,
+                        pub async fn query_one<#lifetime_executor,E>(self,executor:E)
+                        ->Result<#row_ident,sqlx::Error>
+                        where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
-                            async move {
-                                let mut conn = conn.acquire().await?;
-                                let val = self.query_as().fetch_one(&mut *conn).await?;
-
-                                Ok(val)
-                            }
+                            self.query_as().fetch_one(executor).await
                         }
 
-                        pub fn query_opt<#lifetime_generic,A>(&#lifetime_a self,conn:A)
-                        ->impl Future<Output=Result<Option<#row_ident>,sqlx::Error>> + Send + #lifetime_a
-                        where A: sqlx::Acquire<#lifetime_b, Database = #database_ident> + Send + #lifetime_a,
+                        pub async fn query_opt<#lifetime_executor,E>(self,executor:E)
+                        ->Result<Option<#row_ident>,sqlx::Error>
+                        where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
-                            async move {
-                                let mut conn = conn.acquire().await?;
-                                let val = self.query_as().fetch_optional(&mut *conn).await?;
-
-                                Ok(val)
-                            }
+                            self.query_as().fetch_optional(executor).await
                         }
                     }
                 }
@@ -652,33 +636,26 @@ impl DbCrate for Sqlx {
                     let row_ident = row.struct_ident();
 
                     quote::quote! {
-                        pub fn query_many<#lifetime_generic,A>(&#lifetime_a self,conn:A)
-                        ->impl Future<Output=Result<Vec<#row_ident>,sqlx::Error>> + Send + #lifetime_a
-                        where A: sqlx::Acquire<#lifetime_b, Database = #database_ident> + Send + #lifetime_a,
+                        pub async fn query_many<#lifetime_executor,E>(self,executor:E)
+                        ->Result<Vec<#row_ident>,sqlx::Error>
+                        where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
-                            async move {
-                                let mut conn = conn.acquire().await?;
-                                let vals = self.query_as().fetch_all(&mut *conn).await?;
-
-                                Ok(vals)
-                            }
+                            self.query_as().fetch_all(executor).await
                         }
 
                     }
                 }
                 (_, Annotation::Exec | Annotation::ExecResult | Annotation::ExecRows) => {
                     quote::quote! {
-                        pub fn execute<#lifetime_generic,A>(&#lifetime_a self,conn:A)
-                        ->impl Future<Output=Result<<#database_ident as sqlx::Database>::QueryResult,sqlx::Error>> + Send + #lifetime_a
-                        where A: sqlx::Acquire<#lifetime_b, Database = #database_ident> + Send + #lifetime_a,
+                        pub async fn execute<#lifetime_executor,E>(self,executor:E)
+                        ->Result<<#database_ident as sqlx::Database>::QueryResult,sqlx::Error>
+                        where E: sqlx::Executor<#lifetime_executor, Database = #database_ident>,
                         {
-                            async move {
-                                let mut conn = conn.acquire().await?;
-                                let q = sqlx::query(self.query_str());
-                                #query_bind;
-                                #query_cache;
-                                q.execute(&mut *conn).await
-                            }
+                            let q = sqlx::query(self.query_str());
+                            #query_bind;
+                            #query_cache;
+                            q.execute(executor).await
+
                         }
                     }
                 }

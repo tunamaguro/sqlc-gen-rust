@@ -108,18 +108,14 @@ impl<'a> ListAuthorsByIDs<'a> {
         let q = q.bind(self.ids);
         q
     }
-    pub fn query_many<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListAuthorsByIDsRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<Vec<ListAuthorsByIDsRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -196,18 +192,14 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         let q = q.bind(self.backup_ids);
         q
     }
-    pub fn query_many<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListAuthorsByTwoIdListsRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<Vec<ListAuthorsByTwoIdListsRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
@@ -303,18 +295,14 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         let q = q.bind(self.excluded_name);
         q
     }
-    pub fn query_many<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Vec<ListAuthorsByIDsMixedRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_many<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<Vec<ListAuthorsByIDsMixedRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let vals = self.query_as().fetch_all(&mut *conn).await?;
-            Ok(vals)
-        }
+        self.query_as().fetch_all(executor).await
     }
 }
 impl<'a> ListAuthorsByIDsMixed<'a> {
@@ -409,21 +397,16 @@ WHERE id = ANY($1::bigint[])";
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
-    pub fn execute<'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>>
-    + Send
-    + 'a
+    pub async fn execute<'e, E>(
+        self,
+        executor: E,
+    ) -> Result<<sqlx::Postgres as sqlx::Database>::QueryResult, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let q = sqlx::query(self.query_str());
-            let q = q.bind(self.ids);
-            q.execute(&mut *conn).await
-        }
+        let q = sqlx::query(self.query_str());
+        let q = q.bind(self.ids);
+        q.execute(executor).await
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {

@@ -110,31 +110,17 @@ impl GetAuthor {
         let q = q.bind(self.id);
         q
     }
-    pub fn query_one<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<GetAuthorRow, sqlx::Error>> + Send + 'a
+    pub async fn query_one<'e, E>(self, executor: E) -> Result<GetAuthorRow, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_one(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_one(executor).await
     }
-    pub fn query_opt<'a, 'b, A>(
-        &'a self,
-        conn: A,
-    ) -> impl Future<Output = Result<Option<GetAuthorRow>, sqlx::Error>> + Send + 'a
+    pub async fn query_opt<'e, E>(self, executor: E) -> Result<Option<GetAuthorRow>, sqlx::Error>
     where
-        A: sqlx::Acquire<'b, Database = sqlx::Postgres> + Send + 'a,
+        E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        async move {
-            let mut conn = conn.acquire().await?;
-            let val = self.query_as().fetch_optional(&mut *conn).await?;
-            Ok(val)
-        }
+        self.query_as().fetch_optional(executor).await
     }
 }
 impl GetAuthor {
