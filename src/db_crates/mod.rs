@@ -1,3 +1,5 @@
+use syn::ext::IdentExt;
+
 use crate::query::{self, DbEnum, DbTypeMap, Query, ReturningRows, TypeMapper};
 
 mod postgres;
@@ -192,8 +194,14 @@ impl<'a> QueryAst<'a> {
         let builder_setter_tt = {
             let typ_generics = self
                 .fields()
-                .map(|f| &f.name)
-                .map(|n| crate::value_ident(&n.to_string()))
+                .map(|field| {
+                    let ident = crate::value_ident(&field.name.unraw().to_string());
+                    if ident == "Self" {
+                        quote::format_ident!("Self_")
+                    } else {
+                        ident
+                    }
+                })
                 .collect::<Vec<_>>();
 
             let mut result = quote::quote! {};

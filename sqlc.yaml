@@ -238,3 +238,13 @@ sql:
         options:
           output: queries.rs
           db_crate: rusqlite
+
+  - schema: examples/rust-keywords/schema.sql
+    queries: examples/rust-keywords/queries.sql
+    engine: sqlite
+    codegen:
+      - plugin: sqlc-gen-rust
+        out: examples/rust-keywords/src
+        options:
+          output: queries.rs
+          db_crate: rusqlite

@@ -1,4 +1,5 @@
 use quote::ToTokens;
+use syn::ext::IdentExt;
 
 use crate::{StackError, StackErrorResult, field_ident, plugin, value_ident};
 
@@ -495,9 +496,10 @@ impl ReturningRows {
             .iter()
             .zip(column_names.iter())
             .map(|(col, name)| {
+                let name = name.unraw();
                 let query_att = attribute_map
                     .column_attributes
-                    .find_best_match(&format!(".{}.{}", query.name, name));
+                    .find_best_match(&format!(".{}.{name}", query.name));
                 let table_att = attribute_map
                     .column_attributes
                     .find_best_match(&make_column_name(col));
@@ -632,6 +634,7 @@ fn make_raw_string_literal(s: &str) -> proc_macro2::TokenStream {
 
 pub(crate) struct Query {
     pub(crate) fields: Vec<ColumnField>,
+    sql_param_names: Vec<String>,
 
     pub(crate) annotation: Annotation,
     pub(crate) insert_table: Option<String>,
@@ -690,9 +693,11 @@ impl Query {
 
         let query_str = query.text.clone();
         let insert_table = query.insert_into_table.as_ref().map(|t| t.name.clone());
+        let sql_param_names = columns.iter().map(|col| col.name.clone()).collect();
 
         Ok(Self {
             fields,
+            sql_param_names,
             annotation,
             insert_table,
             query_name,
@@ -706,9 +711,16 @@ impl Query {
                 let params = self
                     .fields
                     .iter()
-                    .map(|x| x.name.to_string())
-                    .reduce(|acc, x| format!("{acc},{x}"))
-                    .unwrap_or_default();
+                    .zip(&self.sql_param_names)
+                    .map(|(field, sql_name)| {
+                        if field.name == sql_name.as_str() {
+                            sql_name.clone()
+                        } else {
+                            format!("\"{}\"", sql_name.replace('"', "\"\""))
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
                 let table = self.insert_table.as_deref().unwrap_or("table");
 
                 let q = format!("COPY {table} ({params}) FROM STDIN (FORMAT BINARY)");
