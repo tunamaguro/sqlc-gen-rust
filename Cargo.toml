@@ -53,6 +53,7 @@ postgres-types = { version = "0.2.14", features = [
 sqlx = { version = "0.9.1", features = [
   "postgres",
   "mysql",
+  "mysql-rsa",
   "sqlite",
   "runtime-tokio",
   "uuid",
