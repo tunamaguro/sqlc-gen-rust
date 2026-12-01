@@ -79,22 +79,42 @@ pub enum OrderStatus {
     #[sqlx(rename = "cancelled")]
     Cancelled,
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateUserRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "username")]
     pub username: String,
-    #[sqlx(rename = "email")]
     pub email: String,
-    #[sqlx(rename = "hashed_password")]
     pub hashed_password: String,
-    #[sqlx(rename = "full_name")]
     pub full_name: Option<String>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Local>,
-    #[sqlx(rename = "updated_at")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateUserRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Local>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            username: row.try_get(1usize)?,
+            email: row.try_get(2usize)?,
+            hashed_password: row.try_get(3usize)?,
+            full_name: row.try_get(4usize)?,
+            created_at: row.try_get(5usize)?,
+            updated_at: row.try_get(6usize)?,
+        })
+    }
 }
 pub struct CreateUser<'a> {
     username: &'a str,
@@ -237,22 +257,42 @@ impl<'a> CreateUserBuilder<'a, (&'a str, &'a str, &'a str, Option<&'a str>)> {
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetUserByEmailRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "username")]
     pub username: String,
-    #[sqlx(rename = "email")]
     pub email: String,
-    #[sqlx(rename = "hashed_password")]
     pub hashed_password: String,
-    #[sqlx(rename = "full_name")]
     pub full_name: Option<String>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Local>,
-    #[sqlx(rename = "updated_at")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetUserByEmailRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Local>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            username: row.try_get(1usize)?,
+            email: row.try_get(2usize)?,
+            hashed_password: row.try_get(3usize)?,
+            full_name: row.try_get(4usize)?,
+            created_at: row.try_get(5usize)?,
+            updated_at: row.try_get(6usize)?,
+        })
+    }
 }
 pub struct GetUserByEmail<'a> {
     email: &'a str,
@@ -332,18 +372,35 @@ impl<'a> GetUserByEmailBuilder<'a, (&'a str,)> {
         GetUserByEmail { email }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct ListUsersRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "username")]
     pub username: String,
-    #[sqlx(rename = "email")]
     pub email: String,
-    #[sqlx(rename = "full_name")]
     pub full_name: Option<String>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Local>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for ListUsersRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Local>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            username: row.try_get(1usize)?,
+            email: row.try_get(2usize)?,
+            full_name: row.try_get(3usize)?,
+            created_at: row.try_get(4usize)?,
+        })
+    }
 }
 pub struct ListUsers {
     limit: i32,
@@ -424,26 +481,49 @@ impl<'a> ListUsersBuilder<'a, (i32, i32)> {
         ListUsers { limit, offset }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateProductRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "category_id")]
     pub category_id: i32,
-    #[sqlx(rename = "name")]
     pub name: String,
-    #[sqlx(rename = "description")]
     pub description: Option<String>,
-    #[sqlx(rename = "price")]
     pub price: i32,
-    #[sqlx(rename = "stock_quantity")]
     pub stock_quantity: i32,
-    #[sqlx(rename = "attributes")]
     pub attributes: Option<serde_json::Value>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "updated_at")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateProductRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<serde_json::Value>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            category_id: row.try_get(1usize)?,
+            name: row.try_get(2usize)?,
+            description: row.try_get(3usize)?,
+            price: row.try_get(4usize)?,
+            stock_quantity: row.try_get(5usize)?,
+            attributes: row.try_get(6usize)?,
+            created_at: row.try_get(7usize)?,
+            updated_at: row.try_get(8usize)?,
+        })
+    }
 }
 pub struct CreateProduct<'a> {
     category_id: i32,
@@ -728,26 +808,48 @@ impl<'a>
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetProductWithCategoryRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "name")]
     pub name: String,
-    #[sqlx(rename = "description")]
     pub description: Option<String>,
-    #[sqlx(rename = "price")]
     pub price: i32,
-    #[sqlx(rename = "stock_quantity")]
     pub stock_quantity: i32,
-    #[sqlx(rename = "attributes")]
     pub attributes: Option<serde_json::Value>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "category_name")]
     pub category_name: String,
-    #[sqlx(rename = "category_slug")]
     pub category_slug: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetProductWithCategoryRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<serde_json::Value>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            name: row.try_get(1usize)?,
+            description: row.try_get(2usize)?,
+            price: row.try_get(3usize)?,
+            stock_quantity: row.try_get(4usize)?,
+            attributes: row.try_get(5usize)?,
+            created_at: row.try_get(6usize)?,
+            category_name: row.try_get(7usize)?,
+            category_slug: row.try_get(8usize)?,
+        })
+    }
 }
 pub struct GetProductWithCategory {
     id: uuid::Uuid,
@@ -841,28 +943,52 @@ impl<'a> GetProductWithCategoryBuilder<'a, (uuid::Uuid,)> {
         GetProductWithCategory { id }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct SearchProductsRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "category_id")]
     pub category_id: i32,
-    #[sqlx(rename = "name")]
     pub name: String,
-    #[sqlx(rename = "description")]
     pub description: Option<String>,
-    #[sqlx(rename = "price")]
     pub price: i32,
-    #[sqlx(rename = "stock_quantity")]
     pub stock_quantity: i32,
-    #[sqlx(rename = "attributes")]
     pub attributes: Option<serde_json::Value>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "updated_at")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "average_rating")]
     pub average_rating: f64,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for SearchProductsRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<serde_json::Value>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            category_id: row.try_get(1usize)?,
+            name: row.try_get(2usize)?,
+            description: row.try_get(3usize)?,
+            price: row.try_get(4usize)?,
+            stock_quantity: row.try_get(5usize)?,
+            attributes: row.try_get(6usize)?,
+            created_at: row.try_get(7usize)?,
+            updated_at: row.try_get(8usize)?,
+            average_rating: row.try_get(9usize)?,
+        })
+    }
 }
 pub struct SearchProducts<'a> {
     limit: i32,
@@ -1064,26 +1190,49 @@ impl<'a>
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetProductsWithSpecificAttributeRow {
-    #[sqlx(rename = "id")]
     pub id: uuid::Uuid,
-    #[sqlx(rename = "category_id")]
     pub category_id: i32,
-    #[sqlx(rename = "name")]
     pub name: String,
-    #[sqlx(rename = "description")]
     pub description: Option<String>,
-    #[sqlx(rename = "price")]
     pub price: i32,
-    #[sqlx(rename = "stock_quantity")]
     pub stock_quantity: i32,
-    #[sqlx(rename = "attributes")]
     pub attributes: Option<serde_json::Value>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "updated_at")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetProductsWithSpecificAttributeRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<serde_json::Value>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            category_id: row.try_get(1usize)?,
+            name: row.try_get(2usize)?,
+            description: row.try_get(3usize)?,
+            price: row.try_get(4usize)?,
+            stock_quantity: row.try_get(5usize)?,
+            attributes: row.try_get(6usize)?,
+            created_at: row.try_get(7usize)?,
+            updated_at: row.try_get(8usize)?,
+        })
+    }
 }
 pub struct GetProductsWithSpecificAttribute<'a> {
     column_1: &'a serde_json::Value,
@@ -1222,18 +1371,35 @@ impl<'a> UpdateProductStockBuilder<'a, (uuid::Uuid, i32)> {
         UpdateProductStock { id, add_quantity }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateOrderRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "user_id")]
     pub user_id: uuid::Uuid,
-    #[sqlx(rename = "status")]
     pub status: OrderStatus,
-    #[sqlx(rename = "total_amount")]
     pub total_amount: i32,
-    #[sqlx(rename = "ordered_at")]
     pub ordered_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateOrderRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    OrderStatus:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            user_id: row.try_get(1usize)?,
+            status: row.try_get(2usize)?,
+            total_amount: row.try_get(3usize)?,
+            ordered_at: row.try_get(4usize)?,
+        })
+    }
 }
 pub struct CreateOrder {
     user_id: uuid::Uuid,
@@ -1348,18 +1514,33 @@ impl<'a> CreateOrderBuilder<'a, (uuid::Uuid, OrderStatus, i32)> {
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateOrderItemRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "order_id")]
     pub order_id: i64,
-    #[sqlx(rename = "product_id")]
     pub product_id: uuid::Uuid,
-    #[sqlx(rename = "quantity")]
     pub quantity: i32,
-    #[sqlx(rename = "price_at_purchase")]
     pub price_at_purchase: i32,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateOrderItemRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            order_id: row.try_get(1usize)?,
+            product_id: row.try_get(2usize)?,
+            quantity: row.try_get(3usize)?,
+            price_at_purchase: row.try_get(4usize)?,
+        })
+    }
 }
 pub struct CreateOrderItem {
     order_id: i64,
@@ -1501,22 +1682,41 @@ impl<'a> CreateOrderItemBuilder<'a, (i64, uuid::Uuid, i32, i32)> {
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetOrderDetailsRow {
-    #[sqlx(rename = "order_id")]
     pub order_id: i64,
-    #[sqlx(rename = "status")]
     pub status: OrderStatus,
-    #[sqlx(rename = "total_amount")]
     pub total_amount: i32,
-    #[sqlx(rename = "ordered_at")]
     pub ordered_at: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "user_id")]
     pub user_id: uuid::Uuid,
-    #[sqlx(rename = "username")]
     pub username: String,
-    #[sqlx(rename = "email")]
     pub email: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetOrderDetailsRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    OrderStatus:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            order_id: row.try_get(0usize)?,
+            status: row.try_get(1usize)?,
+            total_amount: row.try_get(2usize)?,
+            ordered_at: row.try_get(3usize)?,
+            user_id: row.try_get(4usize)?,
+            username: row.try_get(5usize)?,
+            email: row.try_get(6usize)?,
+        })
+    }
 }
 pub struct GetOrderDetails {
     id: i64,
@@ -1605,16 +1805,30 @@ impl<'a> GetOrderDetailsBuilder<'a, (i64,)> {
         GetOrderDetails { id }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct ListOrderItemsByOrderIdRow {
-    #[sqlx(rename = "quantity")]
     pub quantity: i32,
-    #[sqlx(rename = "price_at_purchase")]
     pub price_at_purchase: i32,
-    #[sqlx(rename = "product_id")]
     pub product_id: uuid::Uuid,
-    #[sqlx(rename = "product_name")]
     pub product_name: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for ListOrderItemsByOrderIdRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            quantity: row.try_get(0usize)?,
+            price_at_purchase: row.try_get(1usize)?,
+            product_id: row.try_get(2usize)?,
+            product_name: row.try_get(3usize)?,
+        })
+    }
 }
 pub struct ListOrderItemsByOrderId {
     order_id: i64,
@@ -1687,20 +1901,39 @@ impl<'a> ListOrderItemsByOrderIdBuilder<'a, (i64,)> {
         ListOrderItemsByOrderId { order_id }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct CreateReviewRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "user_id")]
     pub user_id: uuid::Uuid,
-    #[sqlx(rename = "product_id")]
     pub product_id: uuid::Uuid,
-    #[sqlx(rename = "rating")]
     pub rating: i32,
-    #[sqlx(rename = "comment")]
     pub comment: Option<String>,
-    #[sqlx(rename = "created_at")]
     pub created_at: chrono::DateTime<chrono::Utc>,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for CreateReviewRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            user_id: row.try_get(1usize)?,
+            product_id: row.try_get(2usize)?,
+            rating: row.try_get(3usize)?,
+            comment: row.try_get(4usize)?,
+            created_at: row.try_get(5usize)?,
+        })
+    }
 }
 pub struct CreateReview<'a> {
     user_id: uuid::Uuid,
@@ -1831,14 +2064,27 @@ impl<'a> CreateReviewBuilder<'a, (uuid::Uuid, uuid::Uuid, i32, Option<&'a str>)>
         }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetProductAverageRatingRow {
-    #[sqlx(rename = "product_id")]
     pub product_id: uuid::Uuid,
-    #[sqlx(rename = "average_rating")]
     pub average_rating: f64,
-    #[sqlx(rename = "review_count")]
     pub review_count: i64,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetProductAverageRatingRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            product_id: row.try_get(0usize)?,
+            average_rating: row.try_get(1usize)?,
+            review_count: row.try_get(2usize)?,
+        })
+    }
 }
 pub struct GetProductAverageRating {
     product_id: uuid::Uuid,
@@ -1926,16 +2172,29 @@ impl<'a> GetProductAverageRatingBuilder<'a, (uuid::Uuid,)> {
         GetProductAverageRating { product_id }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct GetCategorySalesRankingRow {
-    #[sqlx(rename = "category_id")]
     pub category_id: i32,
-    #[sqlx(rename = "category_name")]
     pub category_name: String,
-    #[sqlx(rename = "total_sales")]
     pub total_sales: i64,
-    #[sqlx(rename = "total_orders")]
     pub total_orders: i64,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetCategorySalesRankingRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            category_id: row.try_get(0usize)?,
+            category_name: row.try_get(1usize)?,
+            total_sales: row.try_get(2usize)?,
+            total_orders: row.try_get(3usize)?,
+        })
+    }
 }
 pub struct GetCategorySalesRanking;
 impl GetCategorySalesRanking {

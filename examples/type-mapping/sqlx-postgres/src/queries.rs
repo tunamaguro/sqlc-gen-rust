@@ -75,78 +75,147 @@ pub enum Mood {
     #[sqlx(rename = "happy")]
     Happy,
 }
-#[derive(sqlx::FromRow)]
 pub struct GetMappingRow {
-    #[sqlx(rename = "bool_val")]
     pub bool_val: bool,
-    #[sqlx(rename = "bool_array_val")]
     pub bool_array_val: Vec<bool>,
-    #[sqlx(rename = "char_val")]
     pub char_val: i8,
-    #[sqlx(rename = "smallint_val")]
     pub smallint_val: i16,
-    #[sqlx(rename = "int_val")]
     pub int_val: i32,
-    #[sqlx(rename = "int_nullable_val")]
     pub int_nullable_val: Option<i32>,
-    #[sqlx(rename = "oid_val")]
     pub oid_val: sqlx::postgres::types::Oid,
-    #[sqlx(rename = "bigint_val")]
     pub bigint_val: i64,
-    #[sqlx(rename = "real_val")]
     pub real_val: f32,
-    #[sqlx(rename = "double_val")]
     pub double_val: f64,
-    #[sqlx(rename = "text_val")]
     pub text_val: String,
-    #[sqlx(rename = "text_nullable_val")]
     pub text_nullable_val: Option<String>,
-    #[sqlx(rename = "bytea_val")]
     pub bytea_val: Vec<u8>,
-    #[sqlx(rename = "hstore_val")]
     pub hstore_val: sqlx::postgres::types::PgHstore,
-    #[sqlx(rename = "timestamp_val")]
     pub timestamp_val: chrono::NaiveDateTime,
-    #[sqlx(rename = "timestamptz_val")]
     pub timestamptz_val: chrono::DateTime<chrono::Utc>,
-    #[sqlx(rename = "date_val")]
     pub date_val: chrono::NaiveDate,
-    #[sqlx(rename = "time_val")]
     pub time_val: chrono::NaiveTime,
-    #[sqlx(rename = "inet_val")]
     pub inet_val: std::net::IpAddr,
-    #[sqlx(rename = "json_val")]
     pub json_val: serde_json::Value,
-    #[sqlx(rename = "jsonb_val")]
     pub jsonb_val: serde_json::Value,
-    #[sqlx(rename = "uuid_val")]
     pub uuid_val: uuid::Uuid,
-    #[sqlx(rename = "enum_val")]
     pub enum_val: Mood,
-    #[sqlx(rename = "composite_val")]
     pub composite_val: crate::Complex,
-    #[sqlx(rename = "money_val")]
     pub money_val: sqlx::postgres::types::PgMoney,
-    #[sqlx(rename = "ltree_val")]
     pub ltree_val: sqlx::postgres::types::PgLTree,
-    #[sqlx(rename = "lquery_val")]
     pub lquery_val: sqlx::postgres::types::PgLQuery,
-    #[sqlx(rename = "cube_val")]
     pub cube_val: sqlx::postgres::types::PgCube,
-    #[sqlx(rename = "point_val")]
     pub point_val: sqlx::postgres::types::PgPoint,
-    #[sqlx(rename = "line_val")]
     pub line_val: sqlx::postgres::types::PgLine,
-    #[sqlx(rename = "lseg_val")]
     pub lseg_val: sqlx::postgres::types::PgLSeg,
-    #[sqlx(rename = "box_val")]
     pub box_val: sqlx::postgres::types::PgBox,
-    #[sqlx(rename = "path_val")]
     pub path_val: sqlx::postgres::types::PgPath,
-    #[sqlx(rename = "polygon_val")]
     pub polygon_val: sqlx::postgres::types::PgPolygon,
-    #[sqlx(rename = "circle_val")]
     pub circle_val: sqlx::postgres::types::PgCircle,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetMappingRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    bool: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Vec<bool>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i8: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i16: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<i32>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::Oid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Option<String>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Vec<u8>: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgHstore:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDateTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::DateTime<chrono::Utc>:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDate:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    std::net::IpAddr:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    serde_json::Value:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    serde_json::Value:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    uuid::Uuid:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Mood: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    crate::Complex:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgMoney:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgLTree:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgLQuery:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgCube:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgPoint:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgLine:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgLSeg:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgBox:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgPath:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgPolygon:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    sqlx::postgres::types::PgCircle:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            bool_val: row.try_get(0usize)?,
+            bool_array_val: row.try_get(1usize)?,
+            char_val: row.try_get(2usize)?,
+            smallint_val: row.try_get(3usize)?,
+            int_val: row.try_get(4usize)?,
+            int_nullable_val: row.try_get(5usize)?,
+            oid_val: row.try_get(6usize)?,
+            bigint_val: row.try_get(7usize)?,
+            real_val: row.try_get(8usize)?,
+            double_val: row.try_get(9usize)?,
+            text_val: row.try_get(10usize)?,
+            text_nullable_val: row.try_get(11usize)?,
+            bytea_val: row.try_get(12usize)?,
+            hstore_val: row.try_get(13usize)?,
+            timestamp_val: row.try_get(14usize)?,
+            timestamptz_val: row.try_get(15usize)?,
+            date_val: row.try_get(16usize)?,
+            time_val: row.try_get(17usize)?,
+            inet_val: row.try_get(18usize)?,
+            json_val: row.try_get(19usize)?,
+            jsonb_val: row.try_get(20usize)?,
+            uuid_val: row.try_get(21usize)?,
+            enum_val: row.try_get(22usize)?,
+            composite_val: row.try_get(23usize)?,
+            money_val: row.try_get(24usize)?,
+            ltree_val: row.try_get(25usize)?,
+            lquery_val: row.try_get(26usize)?,
+            cube_val: row.try_get(27usize)?,
+            point_val: row.try_get(28usize)?,
+            line_val: row.try_get(29usize)?,
+            lseg_val: row.try_get(30usize)?,
+            box_val: row.try_get(31usize)?,
+            path_val: row.try_get(32usize)?,
+            polygon_val: row.try_get(33usize)?,
+            circle_val: row.try_get(34usize)?,
+        })
+    }
 }
 pub struct GetMapping;
 impl GetMapping {

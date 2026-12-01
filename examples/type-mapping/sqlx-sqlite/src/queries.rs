@@ -2,70 +2,113 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.12
 
-#[derive(sqlx::FromRow)]
 pub struct GetMappingRow {
-    #[sqlx(rename = "aff_integer_val")]
     pub aff_integer_val: i64,
-    #[sqlx(rename = "aff_real_val")]
     pub aff_real_val: f64,
-    #[sqlx(rename = "aff_text_val")]
     pub aff_text_val: String,
-    #[sqlx(rename = "aff_blob_val")]
     pub aff_blob_val: Vec<u8>,
-    #[sqlx(rename = "int_val")]
     pub int_val: i64,
-    #[sqlx(rename = "integer_val")]
     pub integer_val: i64,
-    #[sqlx(rename = "tinyint_val")]
     pub tinyint_val: i8,
-    #[sqlx(rename = "smallint_val")]
     pub smallint_val: i16,
-    #[sqlx(rename = "mediumint_val")]
     pub mediumint_val: i32,
-    #[sqlx(rename = "bigint_val")]
     pub bigint_val: i64,
-    #[sqlx(rename = "unsigned_big_int_val")]
     pub unsigned_big_int_val: i64,
-    #[sqlx(rename = "int2_val")]
     pub int_2_val: i16,
-    #[sqlx(rename = "int8_val")]
     pub int_8_val: i64,
-    #[sqlx(rename = "character20_val")]
     pub character_20_val: String,
-    #[sqlx(rename = "varchar255_val")]
     pub varchar_255_val: String,
-    #[sqlx(rename = "varying_char255_val")]
     pub varying_char_255_val: String,
-    #[sqlx(rename = "nchar55_val")]
     pub nchar_55_val: String,
-    #[sqlx(rename = "native_char70_val")]
     pub native_char_70_val: String,
-    #[sqlx(rename = "nvarchar100_val")]
     pub nvarchar_100_val: String,
-    #[sqlx(rename = "text_val")]
     pub text_val: String,
-    #[sqlx(rename = "clob_val")]
     pub clob_val: String,
-    #[sqlx(rename = "real_val")]
     pub real_val: f64,
-    #[sqlx(rename = "double_val")]
     pub double_val: f64,
-    #[sqlx(rename = "double_precision_val")]
     pub double_precision_val: f64,
-    #[sqlx(rename = "float_val")]
     pub float_val: f64,
-    #[sqlx(rename = "numeric_val")]
     pub numeric_val: f64,
-    #[sqlx(rename = "decimal10_5_val")]
     pub decimal_10_5_val: f64,
-    #[sqlx(rename = "boolean_val")]
     pub boolean_val: bool,
-    #[sqlx(rename = "date_val")]
     pub date_val: chrono::NaiveDate,
-    #[sqlx(rename = "time_val")]
     pub time_val: chrono::NaiveTime,
-    #[sqlx(rename = "datetime_val")]
     pub datetime_val: chrono::NaiveDateTime,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for GetMappingRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    Vec<u8>: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i8: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i16: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i32: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i16: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    f64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    bool: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDate:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    chrono::NaiveDateTime:
+        sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            aff_integer_val: row.try_get(0usize)?,
+            aff_real_val: row.try_get(1usize)?,
+            aff_text_val: row.try_get(2usize)?,
+            aff_blob_val: row.try_get(3usize)?,
+            int_val: row.try_get(4usize)?,
+            integer_val: row.try_get(5usize)?,
+            tinyint_val: row.try_get(6usize)?,
+            smallint_val: row.try_get(7usize)?,
+            mediumint_val: row.try_get(8usize)?,
+            bigint_val: row.try_get(9usize)?,
+            unsigned_big_int_val: row.try_get(10usize)?,
+            int_2_val: row.try_get(11usize)?,
+            int_8_val: row.try_get(12usize)?,
+            character_20_val: row.try_get(13usize)?,
+            varchar_255_val: row.try_get(14usize)?,
+            varying_char_255_val: row.try_get(15usize)?,
+            nchar_55_val: row.try_get(16usize)?,
+            native_char_70_val: row.try_get(17usize)?,
+            nvarchar_100_val: row.try_get(18usize)?,
+            text_val: row.try_get(19usize)?,
+            clob_val: row.try_get(20usize)?,
+            real_val: row.try_get(21usize)?,
+            double_val: row.try_get(22usize)?,
+            double_precision_val: row.try_get(23usize)?,
+            float_val: row.try_get(24usize)?,
+            numeric_val: row.try_get(25usize)?,
+            decimal_10_5_val: row.try_get(26usize)?,
+            boolean_val: row.try_get(27usize)?,
+            date_val: row.try_get(28usize)?,
+            time_val: row.try_get(29usize)?,
+            datetime_val: row.try_get(30usize)?,
+        })
+    }
 }
 pub struct GetMapping;
 impl GetMapping {

@@ -65,12 +65,23 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct ListAuthorsByIDsRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "name")]
     pub name: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for ListAuthorsByIDsRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            name: row.try_get(1usize)?,
+        })
+    }
 }
 pub struct ListAuthorsByIDs<'a> {
     ids: &'a [i64],
@@ -139,12 +150,23 @@ impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
         ListAuthorsByIDs { ids }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct ListAuthorsByTwoIdListsRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "name")]
     pub name: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for ListAuthorsByTwoIdListsRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            name: row.try_get(1usize)?,
+        })
+    }
 }
 pub struct ListAuthorsByTwoIdLists<'a> {
     ids: &'a [i64],
@@ -229,12 +251,23 @@ impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
         ListAuthorsByTwoIdLists { ids, backup_ids }
     }
 }
-#[derive(sqlx::FromRow)]
 pub struct ListAuthorsByIDsMixedRow {
-    #[sqlx(rename = "id")]
     pub id: i64,
-    #[sqlx(rename = "name")]
     pub name: String,
+}
+impl<'r, R> sqlx::FromRow<'r, R> for ListAuthorsByIDsMixedRow
+where
+    R: sqlx::Row,
+    usize: sqlx::ColumnIndex<R>,
+    i64: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+    String: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>,
+{
+    fn from_row(row: &'r R) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get(0usize)?,
+            name: row.try_get(1usize)?,
+        })
+    }
 }
 pub struct ListAuthorsByIDsMixed<'a> {
     ids: &'a [i64],

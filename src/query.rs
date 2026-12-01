@@ -178,7 +178,6 @@ impl RsType {
     }
 }
 
-#[derive(Clone)]
 pub(crate) struct RsColType {
     rs_type: RsType,
     /// maybe dim
@@ -423,12 +422,9 @@ pub(crate) fn collect_enums(catalog: &plugin::Catalog) -> Vec<DbEnum> {
     res
 }
 
-#[derive(Clone)]
 pub(crate) struct ColumnField {
     /// normalized field name
     pub(crate) name: syn::Ident,
-    /// original field name
-    pub(crate) name_original: syn::LitStr,
     pub(crate) typ: RsColType,
     pub(crate) attribute: Option<proc_macro2::TokenStream>,
 }
@@ -477,7 +473,6 @@ pub(crate) struct ReturnRowAttributes {
     column_attributes: crate::path_map::PathMap<proc_macro2::TokenStream>,
 }
 
-#[derive(Clone)]
 pub(crate) struct ReturningRows {
     pub(crate) fields: Vec<ColumnField>,
     pub(crate) query_name: String,
@@ -490,20 +485,16 @@ impl ReturningRows {
         attribute_map: &ReturnRowAttributes,
         query: &plugin::Query,
     ) -> Result<Self, QueryError> {
-        let field_names = generate_column_names(&query.columns)
+        let column_names = generate_column_names(&query.columns)
             .into_iter()
-            .map(|s| field_ident(&s));
-        let original_names = query
-            .columns
-            .iter()
-            .map(|col| syn::LitStr::new(&col.name, proc_macro2::Span::call_site()));
-        let column_names = field_names.zip(original_names).collect::<Vec<_>>();
+            .map(|s| field_ident(&s))
+            .collect::<Vec<_>>();
 
         let column_attributes = query
             .columns
             .iter()
             .zip(column_names.iter())
-            .map(|(col, (name, _))| {
+            .map(|(col, name)| {
                 let query_att = attribute_map
                     .column_attributes
                     .find_best_match(&format!(".{}.{}", query.name, name));
@@ -524,14 +515,11 @@ impl ReturningRows {
             .into_iter()
             .zip(column_types)
             .zip(column_attributes)
-            .map(
-                |(((col_name, col_name_original), col_type), col_attribute)| ColumnField {
-                    name: col_name,
-                    name_original: col_name_original,
-                    typ: col_type,
-                    attribute: col_attribute.cloned(),
-                },
-            )
+            .map(|((col_name, col_type), col_attribute)| ColumnField {
+                name: col_name,
+                typ: col_type,
+                attribute: col_attribute.cloned(),
+            })
             .collect::<Vec<_>>();
 
         let row_attributes = attribute_map
@@ -679,13 +667,9 @@ impl Query {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let field_names = generate_column_names(columns.iter().copied())
+        let param_names = generate_column_names(columns.iter().copied())
             .into_iter()
             .map(|s| field_ident(&s));
-        let original_names = columns
-            .iter()
-            .map(|col| syn::LitStr::new(&col.name, proc_macro2::Span::call_site()));
-        let param_names = field_names.zip(original_names);
 
         let param_types = columns
             .iter()
@@ -694,9 +678,8 @@ impl Query {
 
         let fields = param_names
             .zip(param_types)
-            .map(|((par_name, par_name_original), par_type)| ColumnField {
+            .map(|(par_name, par_type)| ColumnField {
                 name: par_name,
-                name_original: par_name_original,
                 typ: par_type,
                 attribute: None,
             })
