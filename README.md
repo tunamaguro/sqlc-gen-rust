@@ -11,8 +11,8 @@ version: "2"
 plugins:
   - name: sqlc-gen-rust
     wasm:
-      url: https://github.com/tunamaguro/sqlc-gen-rust/releases/download/v0.1.13/sqlc-gen-rust.wasm
-      sha256: dd4daa03d77dbaadcede57dfc7a759e79cda3ce193c98bd1ff9d58b179deea4f
+      url: https://github.com/tunamaguro/sqlc-gen-rust/releases/download/v0.1.14/sqlc-gen-rust.wasm
+      sha256: b0b90d80916c75daf764673cd818e1cfbbdbe96446f2fbbf641bec11a5721c4f
 sql:
   - schema: schema.sql
     queries: queries.sql
