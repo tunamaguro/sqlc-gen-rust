@@ -98,7 +98,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByIDs<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.ids);
         q
@@ -188,7 +189,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.backup_ids);
@@ -297,7 +299,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByIDsMixed<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.min_id);
@@ -424,7 +427,8 @@ WHERE id = ANY($1::bigint[])";
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.ids);
         q

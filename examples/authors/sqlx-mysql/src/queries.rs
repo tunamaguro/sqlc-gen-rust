@@ -195,7 +195,7 @@ impl<'a> CreateAuthor<'a> {
 impl<'a> CreateAuthor<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.name);
         let q = q.bind(self.bio);

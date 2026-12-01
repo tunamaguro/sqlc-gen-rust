@@ -431,7 +431,8 @@ impl<'a> InsertMapping<'a> {
 impl<'a> InsertMapping<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.bool_val);
         let q = q.bind(self.bool_array_val);

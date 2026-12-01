@@ -305,7 +305,8 @@ impl<'a> InsertMapping<'a> {
 impl<'a> InsertMapping<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.aff_integer_val);
         let q = q.bind(self.aff_real_val);

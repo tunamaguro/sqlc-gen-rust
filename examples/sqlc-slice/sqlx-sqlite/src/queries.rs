@@ -36,7 +36,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByIDs<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
@@ -143,7 +144,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
@@ -280,7 +282,8 @@ ORDER BY id";
 impl<'a> ListAuthorsByIDsMixed<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.id);
@@ -423,7 +426,8 @@ WHERE id IN (/*SLICE:ids*/?)";
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
         let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);

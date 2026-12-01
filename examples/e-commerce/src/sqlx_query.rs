@@ -136,7 +136,8 @@ RETURNING id, username, email, hashed_password, full_name, created_at, updated_a
 impl<'a> CreateUser<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.username);
         let q = q.bind(self.email);
@@ -303,7 +304,8 @@ WHERE email = $1 LIMIT 1";
 impl<'a> GetUserByEmail<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.email);
         q
@@ -541,7 +543,8 @@ RETURNING id, category_id, name, description, price, stock_quantity, attributes,
 impl<'a> CreateProduct<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.category_id);
         let q = q.bind(self.name);
@@ -1019,7 +1022,8 @@ OFFSET $2";
 impl<'a> SearchProducts<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.limit);
         let q = q.bind(self.offset);
@@ -1247,7 +1251,8 @@ WHERE attributes @> $1::jsonb";
 impl<'a> GetProductsWithSpecificAttribute<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.column_1);
         q
@@ -1953,7 +1958,8 @@ RETURNING id, user_id, product_id, rating, comment, created_at";
 impl<'a> CreateReview<'a> {
     pub fn prepare(
         self,
-    ) -> sqlx::query::Query<'a, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments> {
+    ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
+    {
         let q = sqlx::query(Self::QUERY);
         let q = q.bind(self.user_id);
         let q = q.bind(self.product_id);

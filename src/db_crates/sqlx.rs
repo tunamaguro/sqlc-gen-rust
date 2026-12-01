@@ -596,7 +596,7 @@ impl DbCrate for Sqlx {
             let prepare_fn = (query.annotation != Annotation::CopyFrom).then(|| {
                 quote::quote! {
                     pub fn prepare(self)->sqlx::query::Query<
-                        #query_lifetime,
+                        'static,
                         #database_ident,
                         <#database_ident as sqlx::Database>::Arguments,
                         >{
