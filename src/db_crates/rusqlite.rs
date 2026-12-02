@@ -166,6 +166,32 @@ impl DbCrate for Rusqlite {
         }
     }
 
+    fn slice_param_impl(&self) -> proc_macro2::TokenStream {
+        let ident = crate::query::slice_param_ident();
+        let len_impl = super::slice_param_len_impl();
+        quote::quote! {
+            #len_impl
+
+            impl<'a, O, B> #ident<'a, O, B>
+            where
+                O: rusqlite::ToSql + 'a,
+                B: ?Sized + 'a,
+                &'a B: rusqlite::ToSql,
+            {
+                fn to_sql_iter(self) -> impl Iterator<Item = &'a dyn rusqlite::ToSql> + 'a {
+                    let (owned, borrowed): (&'a [O], &'a [&'a B]) = match self {
+                        Self::Owned(v) => (v, &[]),
+                        Self::Borrowed(v) => (&[], v),
+                    };
+                    owned
+                        .iter()
+                        .map(|v| v as &dyn rusqlite::ToSql)
+                        .chain(borrowed.iter().map(|v| v as &dyn rusqlite::ToSql))
+                }
+            }
+        }
+    }
+
     fn defined_enum(&self, _enum_type: &crate::query::DbEnum) -> proc_macro2::TokenStream {
         quote::quote! {
             compile_error!("sqlite do not support enum")
@@ -233,7 +259,7 @@ impl DbCrate for Rusqlite {
                     let name = &f.name;
                     if f.typ.is_array() {
                         quote::quote! {
-                            self.#name.iter().map(|v| v as &dyn rusqlite::ToSql)
+                            self.#name.to_sql_iter()
                         }
                     } else {
                         quote::quote! {core::iter::once(&self.#name as &dyn rusqlite::ToSql)}

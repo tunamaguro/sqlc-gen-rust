@@ -179,6 +179,18 @@ impl RsType {
     }
 }
 
+/// Name of generated enum which accepts both `&[T]` and `&[&T]` as array parameter
+pub(crate) const SLICE_PARAM_IDENT: &str = "SliceParam";
+
+pub(crate) fn slice_param_ident() -> syn::Ident {
+    quote::format_ident!("{}", SLICE_PARAM_IDENT)
+}
+
+/// Name of generated trait which converts setter argument into `SliceParam` or `Option<SliceParam>`
+pub(crate) fn into_slice_param_ident() -> syn::Ident {
+    quote::format_ident!("Into{}", SLICE_PARAM_IDENT)
+}
+
 pub(crate) struct RsColType {
     rs_type: RsType,
     /// maybe dim
@@ -254,22 +266,55 @@ impl RsColType {
         is_slice || copy_expensive
     }
 
-    /// Convert to tokens for function parameter struct
-    pub(crate) fn to_param_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
-        let wrapped_type = match self.dim {
-            0 => {
-                let slice_type = self.rs_type.slice();
-                quote::quote! {#slice_type}
-            }
+    /// Element types of [`SLICE_PARAM_IDENT`] if this column is an array.
+    ///
+    /// Returns `(owned, borrowed)`. e.g. `text[]` -> `(String, str)`, `int[]` -> `(i32, i32)`
+    pub(crate) fn slice_param_types(
+        &self,
+    ) -> Option<(proc_macro2::TokenStream, proc_macro2::TokenStream)> {
+        match self.dim {
+            0 => None,
+            1 => Some((self.rs_type.owned(), self.rs_type.slice())),
             _ => {
                 let mut base_type = self.rs_type.owned();
                 for _ in 1..self.dim {
                     base_type = quote::quote! {Vec<#base_type>}
                 }
-
-                quote::quote! {[#base_type]}
+                Some((base_type.clone(), base_type))
             }
-        };
+        }
+    }
+
+    /// Convert to tokens for builder setter argument
+    pub(crate) fn to_setter_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
+        if self.is_array() {
+            let trait_ident = into_slice_param_ident();
+            let field_typ = self.to_param_tokens(life_time);
+            quote::quote! {impl #trait_ident<#field_typ>}
+        } else {
+            self.to_param_tokens(life_time)
+        }
+    }
+
+    /// Conversion from setter argument to stored field value, if needed
+    pub(crate) fn setter_conversion(&self, name: &syn::Ident) -> Option<proc_macro2::TokenStream> {
+        self.is_array()
+            .then(|| quote::quote! {let #name = #name.into_slice_param();})
+    }
+
+    /// Convert to tokens for function parameter struct
+    pub(crate) fn to_param_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
+        if let Some((owned, borrowed)) = self.slice_param_types() {
+            let ident = slice_param_ident();
+            let typ = quote::quote! {#ident<#life_time, #owned, #borrowed>};
+            return if self.optional {
+                quote::quote! {Option<#typ>}
+            } else {
+                typ
+            };
+        }
+
+        let wrapped_type = self.rs_type.slice();
 
         match (self.need_lifetime(), self.optional) {
             (true, true) => {

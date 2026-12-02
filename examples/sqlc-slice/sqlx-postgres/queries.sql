@@ -23,3 +23,9 @@ ORDER BY id;
 -- name: DeleteAuthorsByIDs :exec
 DELETE FROM authors
 WHERE id = ANY(sqlc.slice('ids')::bigint[]);
+
+-- name: ListAuthorsByNames :many
+SELECT id, name
+FROM authors
+WHERE name = ANY(sqlc.slice('names')::text[])
+ORDER BY id;

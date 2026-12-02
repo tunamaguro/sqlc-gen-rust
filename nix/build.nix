@@ -43,13 +43,14 @@ let
   cargoArtifacts = craneLib.buildDepsOnly (
     commonArgs
     // {
-      cargoExtraArgs = lib.escapeShellArgs [
-        "--locked"
-        "--workspace"
-      ];
+      # Use the same package selection as the final build. Cargo unifies
+      # features across the selected packages, so building deps with
+      # `--workspace` yields different feature sets than the final build and
+      # forces cargo to recompile shared dependencies on every source change.
+      cargoExtraArgs = packageCargoExtraArgs;
       inherit cargoBuildExtraArgs;
-      # Keep dev/test dependencies in the shared workspace artifact set even
-      # when a final package explicitly disables its own checks.
+      # Keep dev/test dependencies in the shared artifact set even when a
+      # final package explicitly disables its own checks.
       doCheck = true;
     }
   );

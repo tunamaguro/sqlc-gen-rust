@@ -211,6 +211,52 @@ impl DbCrate for Postgres {
             #use_tosql
         }
     }
+    fn slice_param_impl(&self) -> proc_macro2::TokenStream {
+        let types_mod = match self {
+            Postgres::Sync => quote::quote! {postgres::types},
+            Postgres::Tokio => quote::quote! {tokio_postgres::types},
+            Postgres::DeadPool => quote::quote! {deadpool_postgres::tokio_postgres::types},
+        };
+        let ident = crate::query::slice_param_ident();
+
+        // `private::BytesMut` is the same path that `to_sql_checked!` expands to.
+        quote::quote! {
+            impl<'a, O, B> #types_mod::ToSql for #ident<'a, O, B>
+            where
+                O: std::fmt::Debug,
+                B: ?Sized + std::fmt::Debug,
+                &'a [O]: #types_mod::ToSql,
+                &'a [&'a B]: #types_mod::ToSql,
+            {
+                fn to_sql(
+                    &self,
+                    ty: &#types_mod::Type,
+                    out: &mut #types_mod::private::BytesMut,
+                ) -> Result<#types_mod::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+                    match self {
+                        Self::Owned(v) => #types_mod::ToSql::to_sql(v, ty, out),
+                        Self::Borrowed(v) => #types_mod::ToSql::to_sql(v, ty, out),
+                    }
+                }
+
+                fn accepts(ty: &#types_mod::Type) -> bool {
+                    <&'a [O] as #types_mod::ToSql>::accepts(ty)
+                }
+
+                fn to_sql_checked(
+                    &self,
+                    ty: &#types_mod::Type,
+                    out: &mut #types_mod::private::BytesMut,
+                ) -> Result<#types_mod::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+                    match self {
+                        Self::Owned(v) => #types_mod::ToSql::to_sql_checked(v, ty, out),
+                        Self::Borrowed(v) => #types_mod::ToSql::to_sql_checked(v, ty, out),
+                    }
+                }
+            }
+        }
+    }
+
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
         let fields = enum_type
             .values

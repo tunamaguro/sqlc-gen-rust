@@ -38,7 +38,7 @@ mod tests {
             .unwrap();
 
         // Create venue
-        let tags = vec!["rock".to_string(), "punk".to_string()];
+        let tags = ["rock", "punk"];
         let statuses = vec![Status::Open, Status::Closed];
         let create_venue = CreateVenue::builder()
             .slug("the-fillmore")
@@ -46,8 +46,8 @@ mod tests {
             .city(&city.slug)
             .spotify_playlist("spotify:uri")
             .status(Status::Open)
-            .statuses(Some(&statuses))
-            .tags(Some(&tags))
+            .statuses(&statuses)
+            .tags(&tags)
             .build();
 
         let venue_id = create_venue.query_one(client).await.unwrap().id;

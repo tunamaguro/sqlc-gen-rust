@@ -65,6 +65,122 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
+/// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
+#[derive(Debug)]
+pub enum SliceParam<'a, O, B: ?Sized> {
+    Owned(&'a [O]),
+    Borrowed(&'a [&'a B]),
+}
+impl<'a, O, B: ?Sized> Clone for SliceParam<'a, O, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, O, B: ?Sized> Copy for SliceParam<'a, O, B> {}
+impl<'a, O, B: ?Sized> From<&'a [O]> for SliceParam<'a, O, B> {
+    fn from(value: &'a [O]) -> Self {
+        Self::Owned(value)
+    }
+}
+impl<'a, O, B: ?Sized> From<&'a Vec<O>> for SliceParam<'a, O, B> {
+    fn from(value: &'a Vec<O>) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O, const N: usize> From<&'a [O; N]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [O; N]) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O> From<&'a [&'a O]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [&'a O]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
+    fn from(value: &'a Vec<&'a O>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+macro_rules! __impl_slice_param_owned_array {
+    ($owned:ty, $borrowed:ty) => {
+        __impl_slice_param_owned_array!($owned, $borrowed; 1 2 3 4 5 6 7 8 9 10 11 12 13
+        14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32);
+    };
+    ($owned:ty, $borrowed:ty; $($n:literal)*) => {
+        $(impl < 'a > From < & 'a[$owned; $n] > for SliceParam < 'a, $owned, $borrowed >
+        { fn from(value : & 'a[$owned; $n]) -> Self { Self::Owned(value.as_slice()) } })*
+    };
+}
+/// Conversion from setter argument into array parameter.
+///
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>`, `&[T; N]` or `&[&T; N]`.
+///   For types like `String`/`str`, `&[String; N]` is accepted up to `N = 32`.
+/// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+pub trait IntoSliceParam<T> {
+    fn into_slice_param(self) -> T;
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<SliceParam<'a, O, B>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> SliceParam<'a, O, B> {
+        self.into()
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<Option<SliceParam<'a, O, B>>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
+        Some(self.into())
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a> IntoSliceParam<Option<SliceParam<'a, O, B>>>
+    for Option<SliceParam<'a, O, B>>
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
+        self
+    }
+}
+impl<'a, O, B: ?Sized> sqlx::Type<sqlx::Postgres> for SliceParam<'a, O, B>
+where
+    &'a [O]: sqlx::Type<sqlx::Postgres>,
+{
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <&'a [O] as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+    fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        <&'a [O] as sqlx::Type<sqlx::Postgres>>::compatible(ty)
+    }
+}
+impl<'a, 'q, O, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for SliceParam<'a, O, B>
+where
+    &'a [O]: sqlx::Encode<'q, sqlx::Postgres>,
+    &'a [&'a B]: sqlx::Encode<'q, sqlx::Postgres>,
+{
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        match self {
+            Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::encode_by_ref(v, buf),
+            Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::encode_by_ref(v, buf),
+        }
+    }
+    fn produces(&self) -> Option<sqlx::postgres::PgTypeInfo> {
+        match self {
+            Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
+            Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
+        }
+    }
+    fn size_hint(&self) -> usize {
+        match self {
+            Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+            Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "mood")]
 pub enum Mood {
@@ -314,7 +430,7 @@ impl<'a> GetMappingBuilder<'a, ()> {
 }
 pub struct InsertMapping<'a> {
     bool_val: bool,
-    bool_array_val: &'a [bool],
+    bool_array_val: SliceParam<'a, bool, bool>,
     char_val: i8,
     smallint_val: i16,
     int_val: i32,
@@ -888,12 +1004,12 @@ impl<
 {
     pub fn bool_array_val(
         self,
-        bool_array_val: &'a [bool],
+        bool_array_val: impl IntoSliceParam<SliceParam<'a, bool, bool>>,
     ) -> InsertMappingBuilder<
         'a,
         (
             BoolVal,
-            &'a [bool],
+            SliceParam<'a, bool, bool>,
             CharVal,
             SmallintVal,
             IntVal,
@@ -929,6 +1045,7 @@ impl<
             CircleVal,
         ),
     > {
+        let bool_array_val = bool_array_val.into_slice_param();
         let (
             bool_val,
             (),
@@ -7647,7 +7764,7 @@ impl<'a>
         'a,
         (
             bool,
-            &'a [bool],
+            SliceParam<'a, bool, bool>,
             i8,
             i16,
             i32,
