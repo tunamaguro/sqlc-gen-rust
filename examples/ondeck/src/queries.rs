@@ -172,6 +172,9 @@ impl CreateCityRow {
         })
     }
 }
+/// Create a new city. The slug must be unique.\
+/// This is the second line of the comment\
+/// This is the third line
 pub struct CreateCity<'a> {
     name: &'a str,
     slug: &'a str,

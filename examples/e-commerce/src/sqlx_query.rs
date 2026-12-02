@@ -1238,6 +1238,8 @@ where
         })
     }
 }
+/// JSONB内の特定のキーと値で商品を検索する例\
+/// e.g., '{"brand": "super-brand", "color": "red"}'
 pub struct GetProductsWithSpecificAttribute<'a> {
     column_1: &'a serde_json::Value,
 }
@@ -1410,6 +1412,7 @@ where
         })
     }
 }
+/// 実際にはトランザクション内で order_items も作成する必要があります
 pub struct CreateOrder {
     user_id: uuid::Uuid,
     status: OrderStatus,
@@ -2199,6 +2202,7 @@ where
         })
     }
 }
+/// 複雑なJOINと集計の例
 pub struct GetCategorySalesRanking;
 impl GetCategorySalesRanking {
     pub const QUERY: &'static str = r"SELECT
@@ -2264,6 +2268,7 @@ impl<'a> GetCategorySalesRankingBuilder<'a, ()> {
         GetCategorySalesRanking {}
     }
 }
+/// ON DELETE CASCADEの動作確認用
 pub struct DeleteUserAndRelatedData {
     id: uuid::Uuid,
 }

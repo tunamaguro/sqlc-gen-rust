@@ -661,6 +661,7 @@ pub(crate) struct Query {
     /// ^^^^^^^^^^^^^^^^^^^^^^
     /// ```
     query_str: String,
+    pub(crate) comments: Vec<String>,
 }
 
 impl Query {
@@ -707,6 +708,7 @@ impl Query {
             insert_table,
             query_name,
             query_str,
+            comments: query.comments.clone(),
         })
     }
 
