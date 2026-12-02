@@ -86,6 +86,9 @@ impl Default for SupportedDbCrate {
     }
 }
 
+/// Max length of owned array (e.g. `&[String; N]`) accepted by `SliceParam` when owned != borrowed
+const OWNED_ARRAY_MAX_LEN: usize = 32;
+
 /// Generate `SliceParam` enum and its `From` implementations.
 ///
 /// `SliceParam` accepts both owned values (e.g. `&[String]`) and references (e.g. `&[&str]`)
@@ -107,6 +110,7 @@ where
     // `From` implementations for owned != borrowed (e.g. `String`/`str`) are generated per type pair.
     // owned == borrowed (e.g. `i64`, enums) is covered by generic implementations below,
     // so that the same type with different spellings (e.g. type aliases) does not conflict.
+    let owned_array_macro = quote::format_ident!("__impl_slice_param_owned_array");
     let mut seen = std::collections::BTreeSet::new();
     let borrowed_from_impls = pairs
         .into_iter()
@@ -133,9 +137,12 @@ where
                         Self::Borrowed(value.as_slice())
                     }
                 }
+                #owned_array_macro!(#owned, #borrowed);
             }
         })
         .collect::<Vec<_>>();
+
+    let owned_array_lens = (1..=OWNED_ARRAY_MAX_LEN).map(proc_macro2::Literal::usize_unsuffixed);
 
     let crate_impl = db_crate.slice_param_impl();
     let into_ident = query::into_slice_param_ident();
@@ -192,11 +199,29 @@ where
             }
         }
 
+        // `From<&[O; N]>` for owned != borrowed (e.g. `&[String; N]`).
+        // `N = 0` is excluded so that `&[]` is inferred as `&[&B; 0]`.
+        macro_rules! #owned_array_macro {
+            ($owned:ty, $borrowed:ty) => {
+                #owned_array_macro!($owned, $borrowed; #(#owned_array_lens)*);
+            };
+            ($owned:ty, $borrowed:ty; $($n:literal)*) => {
+                $(
+                    impl<'a> From<&'a [$owned; $n]> for #ident<'a, $owned, $borrowed> {
+                        fn from(value: &'a [$owned; $n]) -> Self {
+                            Self::Owned(value.as_slice())
+                        }
+                    }
+                )*
+            };
+        }
+
         #(#borrowed_from_impls)*
 
         /// Conversion from setter argument into array parameter.
         ///
-        /// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+        /// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>`, `&[T; N]` or `&[&T; N]`.
+        ///   For types like `String`/`str`, `&[String; N]` is accepted up to `N = 32`.
         /// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
         pub trait #into_ident<T> {
             fn into_slice_param(self) -> T;

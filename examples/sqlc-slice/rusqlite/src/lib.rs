@@ -158,6 +158,15 @@ mod tests {
         assert_eq!(by_ids.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
         assert_eq!(by_names.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
 
+        // owned: `&[T; N]`
+        let names = ["Alice".to_string(), "Bob".to_string()];
+        let by_names = queries::ListAuthorsByNames::builder()
+            .names(&names)
+            .build()
+            .query_many(conn)
+            .unwrap();
+        assert_eq!(by_names.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 2]);
+
         // owned: `&Vec<T>`
         let ids = vec![2i64, 3];
         let names = vec!["Bob".to_string(), "Charlie".to_string()];

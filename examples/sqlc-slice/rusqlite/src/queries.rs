@@ -52,6 +52,16 @@ impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
         Self::Borrowed(value.as_slice())
     }
 }
+macro_rules! __impl_slice_param_owned_array {
+    ($owned:ty, $borrowed:ty) => {
+        __impl_slice_param_owned_array!($owned, $borrowed; 1 2 3 4 5 6 7 8 9 10 11 12 13
+        14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32);
+    };
+    ($owned:ty, $borrowed:ty; $($n:literal)*) => {
+        $(impl < 'a > From < & 'a[$owned; $n] > for SliceParam < 'a, $owned, $borrowed >
+        { fn from(value : & 'a[$owned; $n]) -> Self { Self::Owned(value.as_slice()) } })*
+    };
+}
 impl<'a> From<&'a [&'a str]> for SliceParam<'a, String, str> {
     fn from(value: &'a [&'a str]) -> Self {
         Self::Borrowed(value)
@@ -67,9 +77,11 @@ impl<'a> From<&'a Vec<&'a str>> for SliceParam<'a, String, str> {
         Self::Borrowed(value.as_slice())
     }
 }
+__impl_slice_param_owned_array!(String, str);
 /// Conversion from setter argument into array parameter.
 ///
-/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>`, `&[T; N]` or `&[&T; N]`.
+///   For types like `String`/`str`, `&[String; N]` is accepted up to `N = 32`.
 /// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
 pub trait IntoSliceParam<T> {
     fn into_slice_param(self) -> T;
