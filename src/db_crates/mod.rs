@@ -343,10 +343,22 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
 
         let query_str = self.query.query_str();
 
+        let comments = &self.query.comments;
+        let doc_attr = comments.iter().enumerate().map(|(idx, c)| {
+            let suffix = if idx == (comments.len() - 1) {
+                ""
+            } else {
+                "\\"
+            };
+            let c = format!("{c}{suffix}");
+            quote::quote! {#[doc = #c]}
+        });
+
         let tt = match (self.need_lifetime(), !self.query.fields.is_empty()) {
             (true, _) => {
                 if self.need_expand_query() {
                     quote::quote! {
+                        #(#doc_attr)*
                         pub struct #ident<#lifetime>{
                             #(#fields,)*
                             __query: String
@@ -361,6 +373,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
                     }
                 } else {
                     quote::quote! {
+                        #(#doc_attr)*
                         pub struct #ident<#lifetime>{
                             #(#fields,)*
                         }
@@ -376,6 +389,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
             }
             (false, true) => {
                 quote::quote! {
+                        #(#doc_attr)*
                     pub struct #ident{
                         #(#fields,)*
                     }
@@ -390,6 +404,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
             }
             (false, false) => {
                 quote::quote! {
+                        #(#doc_attr)*
                     pub struct #ident;
 
                     impl #ident {
