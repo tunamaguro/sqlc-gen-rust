@@ -174,6 +174,12 @@ where
             Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
         }
     }
+    fn size_hint(&self) -> usize {
+        match self {
+            Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+            Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+        }
+    }
 }
 #[derive(Debug, Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "order_status")]

@@ -190,6 +190,12 @@ where
             Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
         }
     }
+    fn size_hint(&self) -> usize {
+        match self {
+            Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+            Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::size_hint(v),
+        }
+    }
 }
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
