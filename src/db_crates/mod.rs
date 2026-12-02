@@ -111,8 +111,8 @@ where
     let borrowed_from_impls = pairs
         .into_iter()
         .filter_map(|(owned, borrowed)| {
-            let owned_key = normalize_type_key(owned);
-            let borrowed_key = normalize_type_key(borrowed);
+            let owned_key = owned.to_string();
+            let borrowed_key = borrowed.to_string();
             (owned_key != borrowed_key && seen.insert((owned_key, borrowed_key)))
                 .then_some((owned, borrowed))
         })
@@ -219,55 +219,6 @@ where
 
         #crate_impl
     }
-}
-
-/// Normalize type tokens to detect the same type written in different ways.
-///
-/// e.g. `::std::string::String`, `std::string::String` and `String` become `String`.
-/// Type aliases cannot be detected.
-fn normalize_type_key(typ: &proc_macro2::TokenStream) -> String {
-    const PRELUDE_PATHS: &[(&str, &str)] = &[
-        ("std::string::String", "String"),
-        ("alloc::string::String", "String"),
-        ("std::vec::Vec", "Vec"),
-        ("alloc::vec::Vec", "Vec"),
-        ("std::boxed::Box", "Box"),
-        ("alloc::boxed::Box", "Box"),
-    ];
-
-    fn is_path_char(c: char) -> bool {
-        c.is_alphanumeric() || c == '_' || c == ':'
-    }
-
-    let s = typ
-        .to_string()
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>();
-
-    let mut result = String::with_capacity(s.len());
-    let mut rest = s.as_str();
-    while let Some(c) = rest.chars().next() {
-        let at_boundary = !result.chars().last().is_some_and(is_path_char);
-        if at_boundary {
-            // strip leading `::` of absolute path
-            if let Some(r) = rest.strip_prefix("::") {
-                rest = r;
-                continue;
-            }
-            if let Some((from, to)) = PRELUDE_PATHS.iter().find(|(from, _)| {
-                rest.strip_prefix(from)
-                    .is_some_and(|r| !r.chars().next().is_some_and(is_path_char))
-            }) {
-                result.push_str(to);
-                rest = &rest[from.len()..];
-                continue;
-            }
-        }
-        result.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    result
 }
 
 /// `SliceParam::len` used to expand query placeholders (MySQL / SQLite)
