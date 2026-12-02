@@ -15,6 +15,104 @@ impl RusqliteClient for rusqlite::Transaction<'_> {
         rusqlite::Connection::prepare(&self, sql)
     }
 }
+/// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
+#[derive(Debug)]
+pub enum SliceParam<'a, O, B: ?Sized> {
+    Owned(&'a [O]),
+    Borrowed(&'a [&'a B]),
+}
+impl<'a, O, B: ?Sized> Clone for SliceParam<'a, O, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, O, B: ?Sized> Copy for SliceParam<'a, O, B> {}
+impl<'a, O, B: ?Sized> From<&'a [O]> for SliceParam<'a, O, B> {
+    fn from(value: &'a [O]) -> Self {
+        Self::Owned(value)
+    }
+}
+impl<'a, O, B: ?Sized> From<&'a Vec<O>> for SliceParam<'a, O, B> {
+    fn from(value: &'a Vec<O>) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O, const N: usize> From<&'a [O; N]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [O; N]) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O> From<&'a [&'a O]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [&'a O]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
+    fn from(value: &'a Vec<&'a O>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+impl<'a> From<&'a [&'a str]> for SliceParam<'a, String, str> {
+    fn from(value: &'a [&'a str]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, const N: usize> From<&'a [&'a str; N]> for SliceParam<'a, String, str> {
+    fn from(value: &'a [&'a str; N]) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+impl<'a> From<&'a Vec<&'a str>> for SliceParam<'a, String, str> {
+    fn from(value: &'a Vec<&'a str>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+/// Conversion for nullable array parameter.
+///
+/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
+pub trait IntoNullableSliceParam<T> {
+    fn into_nullable(self) -> Option<T>;
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        Some(self.into())
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+    for Option<SliceParam<'a, O, B>>
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        self
+    }
+}
+impl<'a, O, B: ?Sized> SliceParam<'a, O, B> {
+    const fn len(&self) -> usize {
+        match self {
+            Self::Owned(v) => v.len(),
+            Self::Borrowed(v) => v.len(),
+        }
+    }
+}
+impl<'a, O, B> SliceParam<'a, O, B>
+where
+    O: rusqlite::ToSql + 'a,
+    B: ?Sized + 'a,
+    &'a B: rusqlite::ToSql,
+{
+    fn to_sql_iter(self) -> impl Iterator<Item = &'a dyn rusqlite::ToSql> + 'a {
+        let (owned, borrowed): (&'a [O], &'a [&'a B]) = match self {
+            Self::Owned(v) => (v, &[]),
+            Self::Borrowed(v) => (&[], v),
+        };
+        owned
+            .iter()
+            .map(|v| v as &dyn rusqlite::ToSql)
+            .chain(borrowed.iter().map(|v| v as &dyn rusqlite::ToSql))
+    }
+}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -28,7 +126,7 @@ impl ListAuthorsByIDsRow {
     }
 }
 pub struct ListAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: SliceParam<'a, i64, i64>,
     __query: String,
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -56,9 +154,7 @@ impl<'a> ListAuthorsByIDs<'a> {
         client.prepare(self.query_str())
     }
     pub fn as_params(&self) -> impl rusqlite::Params {
-        rusqlite::params_from_iter(
-            core::iter::empty().chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
-        )
+        rusqlite::params_from_iter(core::iter::empty().chain(self.ids.to_sql_iter()))
     }
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -74,7 +170,11 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> ListAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
+        let ids = ids.into();
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -83,7 +183,7 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> ListAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
     pub fn build(self) -> ListAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = ListAuthorsByIDs::QUERY;
@@ -116,8 +216,8 @@ impl ListAuthorsByTwoIdListsRow {
     }
 }
 pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a [i64],
-    backup_ids: &'a [i64],
+    ids: SliceParam<'a, i64, i64>,
+    backup_ids: SliceParam<'a, i64, i64>,
     __query: String,
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
@@ -148,8 +248,8 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub fn as_params(&self) -> impl rusqlite::Params {
         rusqlite::params_from_iter(
             core::iter::empty()
-                .chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql))
-                .chain(self.backup_ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
+                .chain(self.ids.to_sql_iter())
+                .chain(self.backup_ids.to_sql_iter()),
         )
     }
 }
@@ -166,7 +266,11 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], BackupIds)> {
+    pub fn ids(
+        self,
+        ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (SliceParam<'a, i64, i64>, BackupIds)> {
+        let ids = ids.into();
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -178,8 +282,9 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
     pub fn backup_ids(
         self,
-        backup_ids: &'a [i64],
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [i64])> {
+        backup_ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, SliceParam<'a, i64, i64>)> {
+        let backup_ids = backup_ids.into();
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -188,7 +293,7 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
+impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (SliceParam<'a, i64, i64>, SliceParam<'a, i64, i64>)> {
     pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
         let (ids, backup_ids) = self.fields;
         let __query = ListAuthorsByTwoIdLists::QUERY;
@@ -232,9 +337,9 @@ impl ListAuthorsByIDsMixedRow {
     }
 }
 pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a [i64],
+    ids: SliceParam<'a, i64, i64>,
     id: i64,
-    skip_ids: &'a [i64],
+    skip_ids: SliceParam<'a, i64, i64>,
     name: &'a str,
     __query: String,
 }
@@ -268,9 +373,9 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
     pub fn as_params(&self) -> impl rusqlite::Params {
         rusqlite::params_from_iter(
             core::iter::empty()
-                .chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql))
+                .chain(self.ids.to_sql_iter())
                 .chain(core::iter::once(&self.id as &dyn rusqlite::ToSql))
-                .chain(self.skip_ids.iter().map(|v| v as &dyn rusqlite::ToSql))
+                .chain(self.skip_ids.to_sql_iter())
                 .chain(core::iter::once(&self.name as &dyn rusqlite::ToSql)),
         )
     }
@@ -290,8 +395,9 @@ pub struct ListAuthorsByIDsMixedBuilder<'a, Fields = ((), (), (), ())> {
 impl<'a, Id, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, ((), Id, SkipIds, Name)> {
     pub fn ids(
         self,
-        ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], Id, SkipIds, Name)> {
+        ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (SliceParam<'a, i64, i64>, Id, SkipIds, Name)> {
+        let ids = ids.into();
         let ((), id, skip_ids, name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -313,8 +419,9 @@ impl<'a, Ids, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, (), SkipIds,
 impl<'a, Ids, Id, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, (), Name)> {
     pub fn skip_ids(
         self,
-        skip_ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a [i64], Name)> {
+        skip_ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, SliceParam<'a, i64, i64>, Name)> {
+        let skip_ids = skip_ids.into();
         let (ids, id, (), name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -336,7 +443,17 @@ impl<'a, Ids, Id, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, SkipIds, (
         }
     }
 }
-impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> {
+impl<'a>
+    ListAuthorsByIDsMixedBuilder<
+        'a,
+        (
+            SliceParam<'a, i64, i64>,
+            i64,
+            SliceParam<'a, i64, i64>,
+            &'a str,
+        ),
+    >
+{
     pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
         let (ids, id, skip_ids, name) = self.fields;
         let __query = ListAuthorsByIDsMixed::QUERY;
@@ -370,7 +487,7 @@ impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> 
     }
 }
 pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: SliceParam<'a, i64, i64>,
     __query: String,
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
@@ -391,9 +508,7 @@ impl<'a> DeleteAuthorsByIDs<'a> {
         client.prepare(self.query_str())
     }
     pub fn as_params(&self) -> impl rusqlite::Params {
-        rusqlite::params_from_iter(
-            core::iter::empty().chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
-        )
+        rusqlite::params_from_iter(core::iter::empty().chain(self.ids.to_sql_iter()))
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
@@ -409,7 +524,11 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: impl Into<SliceParam<'a, i64, i64>>,
+    ) -> DeleteAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
+        let ids = ids.into();
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -418,7 +537,7 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> DeleteAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
     pub fn build(self) -> DeleteAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = DeleteAuthorsByIDs::QUERY;
@@ -434,6 +553,96 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
         };
         DeleteAuthorsByIDs {
             ids,
+            __query: __query.into(),
+        }
+    }
+}
+pub struct ListAuthorsByNamesRow {
+    pub id: i64,
+    pub name: String,
+}
+impl ListAuthorsByNamesRow {
+    pub fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            id: row.get(0)?,
+            name: row.get(1)?,
+        })
+    }
+}
+pub struct ListAuthorsByNames<'a> {
+    names: SliceParam<'a, String, str>,
+    __query: String,
+}
+impl<'a> ListAuthorsByNames<'a> {
+    pub const QUERY: &'static str = r"SELECT id, name
+FROM authors
+WHERE name IN (/*SLICE:names*/?)
+ORDER BY id";
+    pub fn query_str(&self) -> &str {
+        &self.__query
+    }
+}
+impl<'a> ListAuthorsByNames<'a> {
+    pub fn query_many(
+        &self,
+        client: &impl RusqliteClient,
+    ) -> rusqlite::Result<Vec<ListAuthorsByNamesRow>> {
+        self.prepare(client)?
+            .query_map(self.as_params(), ListAuthorsByNamesRow::from_row)?
+            .collect()
+    }
+    pub fn prepare<'conn>(
+        &self,
+        client: &'conn impl RusqliteClient,
+    ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
+        client.prepare(self.query_str())
+    }
+    pub fn as_params(&self) -> impl rusqlite::Params {
+        rusqlite::params_from_iter(core::iter::empty().chain(self.names.to_sql_iter()))
+    }
+}
+impl<'a> ListAuthorsByNames<'a> {
+    pub const fn builder() -> ListAuthorsByNamesBuilder<'a, ((),)> {
+        ListAuthorsByNamesBuilder {
+            fields: ((),),
+            _phantom: std::marker::PhantomData,
+        }
+    }
+}
+pub struct ListAuthorsByNamesBuilder<'a, Fields = ((),)> {
+    fields: Fields,
+    _phantom: std::marker::PhantomData<&'a ()>,
+}
+impl<'a> ListAuthorsByNamesBuilder<'a, ((),)> {
+    pub fn names(
+        self,
+        names: impl Into<SliceParam<'a, String, str>>,
+    ) -> ListAuthorsByNamesBuilder<'a, (SliceParam<'a, String, str>,)> {
+        let names = names.into();
+        let ((),) = self.fields;
+        let _phantom = self._phantom;
+        ListAuthorsByNamesBuilder {
+            fields: (names,),
+            _phantom,
+        }
+    }
+}
+impl<'a> ListAuthorsByNamesBuilder<'a, (SliceParam<'a, String, str>,)> {
+    pub fn build(self) -> ListAuthorsByNames<'a> {
+        let (names,) = self.fields;
+        let __query = ListAuthorsByNames::QUERY;
+        let __query = match names.len() {
+            0 => __query.replace("/*SLICE:names*/?", "NULL"),
+            1 => __query.replace("/*SLICE:names*/?", "?"),
+            n => {
+                let to = core::iter::once("?")
+                    .chain(core::iter::repeat(",?").take(n - 1))
+                    .collect::<String>();
+                __query.replace("/*SLICE:names*/?", &to)
+            }
+        };
+        ListAuthorsByNames {
+            names,
             __query: __query.into(),
         }
     }

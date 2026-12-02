@@ -23,3 +23,9 @@ ORDER BY id;
 -- name: DeleteAuthorsByIDs :exec
 DELETE FROM authors
 WHERE id IN (sqlc.slice('ids'));
+
+-- name: ListAuthorsByNames :many
+SELECT id, name
+FROM authors
+WHERE name IN (sqlc.slice('names'))
+ORDER BY id;

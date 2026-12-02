@@ -3,6 +3,95 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use postgres::types::ToSql;
+/// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
+#[derive(Debug)]
+pub enum SliceParam<'a, O, B: ?Sized> {
+    Owned(&'a [O]),
+    Borrowed(&'a [&'a B]),
+}
+impl<'a, O, B: ?Sized> Clone for SliceParam<'a, O, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, O, B: ?Sized> Copy for SliceParam<'a, O, B> {}
+impl<'a, O, B: ?Sized> From<&'a [O]> for SliceParam<'a, O, B> {
+    fn from(value: &'a [O]) -> Self {
+        Self::Owned(value)
+    }
+}
+impl<'a, O, B: ?Sized> From<&'a Vec<O>> for SliceParam<'a, O, B> {
+    fn from(value: &'a Vec<O>) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O, const N: usize> From<&'a [O; N]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [O; N]) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O> From<&'a [&'a O]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [&'a O]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
+    fn from(value: &'a Vec<&'a O>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+/// Conversion for nullable array parameter.
+///
+/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
+pub trait IntoNullableSliceParam<T> {
+    fn into_nullable(self) -> Option<T>;
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        Some(self.into())
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+    for Option<SliceParam<'a, O, B>>
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        self
+    }
+}
+impl<'a, O, B> postgres::types::ToSql for SliceParam<'a, O, B>
+where
+    O: std::fmt::Debug,
+    B: ?Sized + std::fmt::Debug,
+    &'a [O]: postgres::types::ToSql,
+    &'a [&'a B]: postgres::types::ToSql,
+{
+    fn to_sql(
+        &self,
+        ty: &postgres::types::Type,
+        out: &mut postgres::types::private::BytesMut,
+    ) -> Result<postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => postgres::types::ToSql::to_sql(v, ty, out),
+            Self::Borrowed(v) => postgres::types::ToSql::to_sql(v, ty, out),
+        }
+    }
+    fn accepts(ty: &postgres::types::Type) -> bool {
+        <&'a [O] as postgres::types::ToSql>::accepts(ty)
+    }
+    fn to_sql_checked(
+        &self,
+        ty: &postgres::types::Type,
+        out: &mut postgres::types::private::BytesMut,
+    ) -> Result<postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => postgres::types::ToSql::to_sql_checked(v, ty, out),
+            Self::Borrowed(v) => postgres::types::ToSql::to_sql_checked(v, ty, out),
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "order_status")]
 pub enum OrderStatus {
@@ -800,7 +889,7 @@ pub struct SearchProducts<'a> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a [i32],
+    category_ids: SliceParam<'a, i32, i32>,
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -934,8 +1023,19 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
 {
     pub fn category_ids(
         self,
-        category_ids: &'a [i32],
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, &'a [i32], MinPrice, MaxPrice)> {
+        category_ids: impl Into<SliceParam<'a, i32, i32>>,
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            Limit,
+            Offset,
+            Name,
+            SliceParam<'a, i32, i32>,
+            MinPrice,
+            MaxPrice,
+        ),
+    > {
+        let category_ids = category_ids.into();
         let (limit, offset, name, (), min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -981,7 +1081,7 @@ impl<'a>
             i32,
             i32,
             Option<&'a str>,
-            &'a [i32],
+            SliceParam<'a, i32, i32>,
             Option<i32>,
             Option<i32>,
         ),

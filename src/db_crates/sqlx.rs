@@ -469,8 +469,12 @@ impl Sqlx {
                     let name = &f.name;
 
                     if f.typ.is_array() {
+                        let ident = crate::query::slice_param_ident();
                         quote::quote! {
-                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(item));
+                            let #query_ident = match self.#name {
+                                #ident::Owned(v) => v.iter().fold(#query_ident, |q, item| q.bind(item)),
+                                #ident::Borrowed(v) => v.iter().fold(#query_ident, |q, item| q.bind(*item)),
+                            };
                         }
                     } else {
                         quote::quote! {
@@ -535,6 +539,53 @@ impl DbCrate for Sqlx {
                 }
             }
             _ => quote::quote! {},
+        }
+    }
+
+    fn slice_param_impl(&self) -> proc_macro2::TokenStream {
+        match self {
+            Sqlx::Postgres => {
+                let ident = crate::query::slice_param_ident();
+                quote::quote! {
+                    impl<'a, O, B: ?Sized> sqlx::Type<sqlx::Postgres> for #ident<'a, O, B>
+                    where
+                        &'a [O]: sqlx::Type<sqlx::Postgres>,
+                    {
+                        fn type_info() -> sqlx::postgres::PgTypeInfo {
+                            <&'a [O] as sqlx::Type<sqlx::Postgres>>::type_info()
+                        }
+
+                        fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+                            <&'a [O] as sqlx::Type<sqlx::Postgres>>::compatible(ty)
+                        }
+                    }
+
+                    impl<'a, 'q, O, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for #ident<'a, O, B>
+                    where
+                        &'a [O]: sqlx::Encode<'q, sqlx::Postgres>,
+                        &'a [&'a B]: sqlx::Encode<'q, sqlx::Postgres>,
+                    {
+                        fn encode_by_ref(
+                            &self,
+                            buf: &mut sqlx::postgres::PgArgumentBuffer,
+                        ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+                            match self {
+                                Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::encode_by_ref(v, buf),
+                                Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::encode_by_ref(v, buf),
+                            }
+                        }
+
+                        fn produces(&self) -> Option<sqlx::postgres::PgTypeInfo> {
+                            match self {
+                                Self::Owned(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
+                                Self::Borrowed(v) => sqlx::Encode::<'q, sqlx::Postgres>::produces(v),
+                            }
+                        }
+                    }
+                }
+            }
+            // MySQL and SQLite expand slice into multiple bind parameters
+            Sqlx::MySql | Sqlx::Sqlite => super::slice_param_len_impl(),
         }
     }
 

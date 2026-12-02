@@ -3,6 +3,95 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use tokio_postgres::types::ToSql;
+/// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
+#[derive(Debug)]
+pub enum SliceParam<'a, O, B: ?Sized> {
+    Owned(&'a [O]),
+    Borrowed(&'a [&'a B]),
+}
+impl<'a, O, B: ?Sized> Clone for SliceParam<'a, O, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, O, B: ?Sized> Copy for SliceParam<'a, O, B> {}
+impl<'a, O, B: ?Sized> From<&'a [O]> for SliceParam<'a, O, B> {
+    fn from(value: &'a [O]) -> Self {
+        Self::Owned(value)
+    }
+}
+impl<'a, O, B: ?Sized> From<&'a Vec<O>> for SliceParam<'a, O, B> {
+    fn from(value: &'a Vec<O>) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O, const N: usize> From<&'a [O; N]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [O; N]) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O> From<&'a [&'a O]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [&'a O]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
+    fn from(value: &'a Vec<&'a O>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+/// Conversion for nullable array parameter.
+///
+/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
+pub trait IntoNullableSliceParam<T> {
+    fn into_nullable(self) -> Option<T>;
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        Some(self.into())
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+    for Option<SliceParam<'a, O, B>>
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        self
+    }
+}
+impl<'a, O, B> tokio_postgres::types::ToSql for SliceParam<'a, O, B>
+where
+    O: std::fmt::Debug,
+    B: ?Sized + std::fmt::Debug,
+    &'a [O]: tokio_postgres::types::ToSql,
+    &'a [&'a B]: tokio_postgres::types::ToSql,
+{
+    fn to_sql(
+        &self,
+        ty: &tokio_postgres::types::Type,
+        out: &mut tokio_postgres::types::private::BytesMut,
+    ) -> Result<tokio_postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => tokio_postgres::types::ToSql::to_sql(v, ty, out),
+            Self::Borrowed(v) => tokio_postgres::types::ToSql::to_sql(v, ty, out),
+        }
+    }
+    fn accepts(ty: &tokio_postgres::types::Type) -> bool {
+        <&'a [O] as tokio_postgres::types::ToSql>::accepts(ty)
+    }
+    fn to_sql_checked(
+        &self,
+        ty: &tokio_postgres::types::Type,
+        out: &mut tokio_postgres::types::private::BytesMut,
+    ) -> Result<tokio_postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => tokio_postgres::types::ToSql::to_sql_checked(v, ty, out),
+            Self::Borrowed(v) => tokio_postgres::types::ToSql::to_sql_checked(v, ty, out),
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "mood")]
 pub enum Mood {
@@ -151,7 +240,7 @@ impl<'a> GetMappingBuilder<'a, ()> {
 }
 pub struct InsertMapping<'a> {
     bool_val: bool,
-    bool_array_val: &'a [bool],
+    bool_array_val: SliceParam<'a, bool, bool>,
     char_val: i8,
     smallint_val: i16,
     int_val: i32,
@@ -572,12 +661,12 @@ impl<
 {
     pub fn bool_array_val(
         self,
-        bool_array_val: &'a [bool],
+        bool_array_val: impl Into<SliceParam<'a, bool, bool>>,
     ) -> InsertMappingBuilder<
         'a,
         (
             BoolVal,
-            &'a [bool],
+            SliceParam<'a, bool, bool>,
             CharVal,
             SmallintVal,
             IntVal,
@@ -602,6 +691,7 @@ impl<
             CompositeVal,
         ),
     > {
+        let bool_array_val = bool_array_val.into();
         let (
             bool_val,
             (),
@@ -3877,7 +3967,7 @@ impl<'a>
         'a,
         (
             bool,
-            &'a [bool],
+            SliceParam<'a, bool, bool>,
             i8,
             i16,
             i32,

@@ -3,6 +3,110 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use tokio_postgres::types::ToSql;
+/// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
+#[derive(Debug)]
+pub enum SliceParam<'a, O, B: ?Sized> {
+    Owned(&'a [O]),
+    Borrowed(&'a [&'a B]),
+}
+impl<'a, O, B: ?Sized> Clone for SliceParam<'a, O, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, O, B: ?Sized> Copy for SliceParam<'a, O, B> {}
+impl<'a, O, B: ?Sized> From<&'a [O]> for SliceParam<'a, O, B> {
+    fn from(value: &'a [O]) -> Self {
+        Self::Owned(value)
+    }
+}
+impl<'a, O, B: ?Sized> From<&'a Vec<O>> for SliceParam<'a, O, B> {
+    fn from(value: &'a Vec<O>) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O, const N: usize> From<&'a [O; N]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [O; N]) -> Self {
+        Self::Owned(value.as_slice())
+    }
+}
+impl<'a, O> From<&'a [&'a O]> for SliceParam<'a, O, O> {
+    fn from(value: &'a [&'a O]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
+    fn from(value: &'a Vec<&'a O>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+impl<'a> From<&'a [&'a str]> for SliceParam<'a, String, str> {
+    fn from(value: &'a [&'a str]) -> Self {
+        Self::Borrowed(value)
+    }
+}
+impl<'a, const N: usize> From<&'a [&'a str; N]> for SliceParam<'a, String, str> {
+    fn from(value: &'a [&'a str; N]) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+impl<'a> From<&'a Vec<&'a str>> for SliceParam<'a, String, str> {
+    fn from(value: &'a Vec<&'a str>) -> Self {
+        Self::Borrowed(value.as_slice())
+    }
+}
+/// Conversion for nullable array parameter.
+///
+/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
+pub trait IntoNullableSliceParam<T> {
+    fn into_nullable(self) -> Option<T>;
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        Some(self.into())
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+    for Option<SliceParam<'a, O, B>>
+{
+    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+        self
+    }
+}
+impl<'a, O, B> tokio_postgres::types::ToSql for SliceParam<'a, O, B>
+where
+    O: std::fmt::Debug,
+    B: ?Sized + std::fmt::Debug,
+    &'a [O]: tokio_postgres::types::ToSql,
+    &'a [&'a B]: tokio_postgres::types::ToSql,
+{
+    fn to_sql(
+        &self,
+        ty: &tokio_postgres::types::Type,
+        out: &mut tokio_postgres::types::private::BytesMut,
+    ) -> Result<tokio_postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => tokio_postgres::types::ToSql::to_sql(v, ty, out),
+            Self::Borrowed(v) => tokio_postgres::types::ToSql::to_sql(v, ty, out),
+        }
+    }
+    fn accepts(ty: &tokio_postgres::types::Type) -> bool {
+        <&'a [O] as tokio_postgres::types::ToSql>::accepts(ty)
+    }
+    fn to_sql_checked(
+        &self,
+        ty: &tokio_postgres::types::Type,
+        out: &mut tokio_postgres::types::private::BytesMut,
+    ) -> Result<tokio_postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        match self {
+            Self::Owned(v) => tokio_postgres::types::ToSql::to_sql_checked(v, ty, out),
+            Self::Borrowed(v) => tokio_postgres::types::ToSql::to_sql_checked(v, ty, out),
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "status")]
 pub enum Status {
@@ -604,8 +708,8 @@ pub struct CreateVenue<'a> {
     city: &'a str,
     spotify_playlist: &'a str,
     status: Status,
-    statuses: Option<&'a [Status]>,
-    tags: Option<&'a [String]>,
+    statuses: Option<SliceParam<'a, Status, Status>>,
+    tags: Option<SliceParam<'a, String, str>>,
 }
 impl<'a> CreateVenue<'a> {
     pub const QUERY: &'static str = r"INSERT INTO venue (
@@ -764,7 +868,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
 {
     pub fn statuses(
         self,
-        statuses: Option<&'a [Status]>,
+        statuses: impl IntoNullableSliceParam<SliceParam<'a, Status, Status>>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -773,10 +877,11 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
             City,
             SpotifyPlaylist,
             Status,
-            Option<&'a [Status]>,
+            Option<SliceParam<'a, Status, Status>>,
             Tags,
         ),
     > {
+        let statuses = statuses.into_nullable();
         let (slug, name, city, spotify_playlist, status, (), tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -790,7 +895,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
 {
     pub fn tags(
         self,
-        tags: Option<&'a [String]>,
+        tags: impl IntoNullableSliceParam<SliceParam<'a, String, str>>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -800,9 +905,10 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
             SpotifyPlaylist,
             Status,
             Statuses,
-            Option<&'a [String]>,
+            Option<SliceParam<'a, String, str>>,
         ),
     > {
+        let tags = tags.into_nullable();
         let (slug, name, city, spotify_playlist, status, statuses, ()) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -820,8 +926,8 @@ impl<'a>
             &'a str,
             &'a str,
             Status,
-            Option<&'a [Status]>,
-            Option<&'a [String]>,
+            Option<SliceParam<'a, Status, Status>>,
+            Option<SliceParam<'a, String, str>>,
         ),
     >
 {

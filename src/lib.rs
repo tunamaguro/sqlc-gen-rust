@@ -416,8 +416,15 @@ pub fn try_main() -> Result<(), Error> {
     let queries_tt = quote::quote! {#(#queries_ts)*};
 
     let init_tt = config.db_crate.init();
+    let slice_param_pairs = queries
+        .iter()
+        .flat_map(|q| q.fields.iter())
+        .filter_map(|f| f.typ.slice_param_types())
+        .collect::<Vec<_>>();
+    let slice_param_tt = db_crates::make_slice_param(&config.db_crate, &slice_param_pairs);
     let tt = quote::quote! {
         #init_tt
+        #slice_param_tt
         #enums_tt
         #queries_tt
     };
