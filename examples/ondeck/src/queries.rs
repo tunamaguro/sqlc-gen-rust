@@ -55,24 +55,33 @@ impl<'a> From<&'a Vec<&'a str>> for SliceParam<'a, String, str> {
         Self::Borrowed(value.as_slice())
     }
 }
-/// Conversion for nullable array parameter.
+/// Conversion from setter argument into array parameter.
 ///
-/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
-pub trait IntoNullableSliceParam<T> {
-    fn into_nullable(self) -> Option<T>;
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+/// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+pub trait IntoSliceParam<T> {
+    fn into_slice_param(self) -> T;
 }
-impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<SliceParam<'a, O, B>> for T
 where
     T: Into<SliceParam<'a, O, B>>,
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> SliceParam<'a, O, B> {
+        self.into()
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<Option<SliceParam<'a, O, B>>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         Some(self.into())
     }
 }
-impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+impl<'a, O: 'a, B: ?Sized + 'a> IntoSliceParam<Option<SliceParam<'a, O, B>>>
     for Option<SliceParam<'a, O, B>>
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         self
     }
 }
@@ -868,7 +877,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
 {
     pub fn statuses(
         self,
-        statuses: impl IntoNullableSliceParam<SliceParam<'a, Status, Status>>,
+        statuses: impl IntoSliceParam<Option<SliceParam<'a, Status, Status>>>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -881,7 +890,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
             Tags,
         ),
     > {
-        let statuses = statuses.into_nullable();
+        let statuses = statuses.into_slice_param();
         let (slug, name, city, spotify_playlist, status, (), tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -895,7 +904,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
 {
     pub fn tags(
         self,
-        tags: impl IntoNullableSliceParam<SliceParam<'a, String, str>>,
+        tags: impl IntoSliceParam<Option<SliceParam<'a, String, str>>>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -908,7 +917,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
             Option<SliceParam<'a, String, str>>,
         ),
     > {
-        let tags = tags.into_nullable();
+        let tags = tags.into_slice_param();
         let (slug, name, city, spotify_playlist, status, statuses, ()) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {

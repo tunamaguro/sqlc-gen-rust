@@ -40,24 +40,33 @@ impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
         Self::Borrowed(value.as_slice())
     }
 }
-/// Conversion for nullable array parameter.
+/// Conversion from setter argument into array parameter.
 ///
-/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
-pub trait IntoNullableSliceParam<T> {
-    fn into_nullable(self) -> Option<T>;
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+/// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+pub trait IntoSliceParam<T> {
+    fn into_slice_param(self) -> T;
 }
-impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<SliceParam<'a, O, B>> for T
 where
     T: Into<SliceParam<'a, O, B>>,
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> SliceParam<'a, O, B> {
+        self.into()
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<Option<SliceParam<'a, O, B>>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         Some(self.into())
     }
 }
-impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+impl<'a, O: 'a, B: ?Sized + 'a> IntoSliceParam<Option<SliceParam<'a, O, B>>>
     for Option<SliceParam<'a, O, B>>
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         self
     }
 }
@@ -661,7 +670,7 @@ impl<
 {
     pub fn bool_array_val(
         self,
-        bool_array_val: impl Into<SliceParam<'a, bool, bool>>,
+        bool_array_val: impl IntoSliceParam<SliceParam<'a, bool, bool>>,
     ) -> InsertMappingBuilder<
         'a,
         (
@@ -691,7 +700,7 @@ impl<
             CompositeVal,
         ),
     > {
-        let bool_array_val = bool_array_val.into();
+        let bool_array_val = bool_array_val.into_slice_param();
         let (
             bool_val,
             (),

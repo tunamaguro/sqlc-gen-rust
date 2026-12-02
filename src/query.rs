@@ -186,9 +186,9 @@ pub(crate) fn slice_param_ident() -> syn::Ident {
     quote::format_ident!("{}", SLICE_PARAM_IDENT)
 }
 
-/// Name of generated trait which converts setter argument into `Option<SliceParam>`
-pub(crate) fn nullable_slice_param_ident() -> syn::Ident {
-    quote::format_ident!("IntoNullable{}", SLICE_PARAM_IDENT)
+/// Name of generated trait which converts setter argument into `SliceParam` or `Option<SliceParam>`
+pub(crate) fn into_slice_param_ident() -> syn::Ident {
+    quote::format_ident!("Into{}", SLICE_PARAM_IDENT)
 }
 
 pub(crate) struct RsColType {
@@ -287,27 +287,19 @@ impl RsColType {
 
     /// Convert to tokens for builder setter argument
     pub(crate) fn to_setter_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
-        match self.slice_param_types() {
-            Some((owned, borrowed)) => {
-                let trait_ident = if self.optional {
-                    nullable_slice_param_ident()
-                } else {
-                    quote::format_ident!("Into")
-                };
-                let ident = slice_param_ident();
-                quote::quote! {impl #trait_ident<#ident<#life_time, #owned, #borrowed>>}
-            }
-            None => self.to_param_tokens(life_time),
+        if self.is_array() {
+            let trait_ident = into_slice_param_ident();
+            let field_typ = self.to_param_tokens(life_time);
+            quote::quote! {impl #trait_ident<#field_typ>}
+        } else {
+            self.to_param_tokens(life_time)
         }
     }
 
     /// Conversion from setter argument to stored field value, if needed
     pub(crate) fn setter_conversion(&self, name: &syn::Ident) -> Option<proc_macro2::TokenStream> {
-        match (self.is_array(), self.optional) {
-            (true, true) => Some(quote::quote! {let #name = #name.into_nullable();}),
-            (true, false) => Some(quote::quote! {let #name = #name.into();}),
-            (false, _) => None,
-        }
+        self.is_array()
+            .then(|| quote::quote! {let #name = #name.into_slice_param();})
     }
 
     /// Convert to tokens for function parameter struct

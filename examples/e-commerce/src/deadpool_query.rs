@@ -40,24 +40,33 @@ impl<'a, O> From<&'a Vec<&'a O>> for SliceParam<'a, O, O> {
         Self::Borrowed(value.as_slice())
     }
 }
-/// Conversion for nullable array parameter.
+/// Conversion from setter argument into array parameter.
 ///
-/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
-pub trait IntoNullableSliceParam<T> {
-    fn into_nullable(self) -> Option<T>;
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+/// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+pub trait IntoSliceParam<T> {
+    fn into_slice_param(self) -> T;
 }
-impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<SliceParam<'a, O, B>> for T
 where
     T: Into<SliceParam<'a, O, B>>,
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> SliceParam<'a, O, B> {
+        self.into()
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<Option<SliceParam<'a, O, B>>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         Some(self.into())
     }
 }
-impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+impl<'a, O: 'a, B: ?Sized + 'a> IntoSliceParam<Option<SliceParam<'a, O, B>>>
     for Option<SliceParam<'a, O, B>>
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         self
     }
 }
@@ -1073,7 +1082,7 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
 {
     pub fn category_ids(
         self,
-        category_ids: impl Into<SliceParam<'a, i32, i32>>,
+        category_ids: impl IntoSliceParam<SliceParam<'a, i32, i32>>,
     ) -> SearchProductsBuilder<
         'a,
         (
@@ -1085,7 +1094,7 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
             MaxPrice,
         ),
     > {
-        let category_ids = category_ids.into();
+        let category_ids = category_ids.into_slice_param();
         let (limit, offset, name, (), min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {

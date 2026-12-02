@@ -138,7 +138,7 @@ where
         .collect::<Vec<_>>();
 
     let crate_impl = db_crate.slice_param_impl();
-    let nullable_ident = query::nullable_slice_param_ident();
+    let into_ident = query::into_slice_param_ident();
 
     quote::quote! {
         /// Array parameter which accepts both owned values (`&[String]`) and references (`&[&str]`).
@@ -194,25 +194,35 @@ where
 
         #(#borrowed_from_impls)*
 
-        /// Conversion for nullable array parameter.
+        /// Conversion from setter argument into array parameter.
         ///
-        /// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
-        pub trait #nullable_ident<T> {
-            fn into_nullable(self) -> Option<T>;
+        /// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+        /// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+        pub trait #into_ident<T> {
+            fn into_slice_param(self) -> T;
         }
 
-        impl<'a, O: 'a, B: ?Sized + 'a, T> #nullable_ident<#ident<'a, O, B>> for T
+        impl<'a, O: 'a, B: ?Sized + 'a, T> #into_ident<#ident<'a, O, B>> for T
         where
             T: Into<#ident<'a, O, B>>,
         {
-            fn into_nullable(self) -> Option<#ident<'a, O, B>> {
+            fn into_slice_param(self) -> #ident<'a, O, B> {
+                self.into()
+            }
+        }
+
+        impl<'a, O: 'a, B: ?Sized + 'a, T> #into_ident<Option<#ident<'a, O, B>>> for T
+        where
+            T: Into<#ident<'a, O, B>>,
+        {
+            fn into_slice_param(self) -> Option<#ident<'a, O, B>> {
                 Some(self.into())
             }
         }
 
         // Only one `Option` implementation exists so that `None` can be inferred.
-        impl<'a, O: 'a, B: ?Sized + 'a> #nullable_ident<#ident<'a, O, B>> for Option<#ident<'a, O, B>> {
-            fn into_nullable(self) -> Option<#ident<'a, O, B>> {
+        impl<'a, O: 'a, B: ?Sized + 'a> #into_ident<Option<#ident<'a, O, B>>> for Option<#ident<'a, O, B>> {
+            fn into_slice_param(self) -> Option<#ident<'a, O, B>> {
                 self
             }
         }

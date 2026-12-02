@@ -117,24 +117,33 @@ impl<'a> From<&'a Vec<&'a str>> for SliceParam<'a, String, str> {
         Self::Borrowed(value.as_slice())
     }
 }
-/// Conversion for nullable array parameter.
+/// Conversion from setter argument into array parameter.
 ///
-/// Pass a value directly (e.g. `&tags`) for `Some`, or `None` for `NULL`.
-pub trait IntoNullableSliceParam<T> {
-    fn into_nullable(self) -> Option<T>;
+/// - `SliceParam`: pass `&[T]`, `&[&T]`, `&Vec<T>`, `&Vec<&T>` or an array literal.
+/// - `Option<SliceParam>`: pass the same values for `Some`, or `None` for `NULL`.
+pub trait IntoSliceParam<T> {
+    fn into_slice_param(self) -> T;
 }
-impl<'a, O: 'a, B: ?Sized + 'a, T> IntoNullableSliceParam<SliceParam<'a, O, B>> for T
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<SliceParam<'a, O, B>> for T
 where
     T: Into<SliceParam<'a, O, B>>,
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> SliceParam<'a, O, B> {
+        self.into()
+    }
+}
+impl<'a, O: 'a, B: ?Sized + 'a, T> IntoSliceParam<Option<SliceParam<'a, O, B>>> for T
+where
+    T: Into<SliceParam<'a, O, B>>,
+{
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         Some(self.into())
     }
 }
-impl<'a, O: 'a, B: ?Sized + 'a> IntoNullableSliceParam<SliceParam<'a, O, B>>
+impl<'a, O: 'a, B: ?Sized + 'a> IntoSliceParam<Option<SliceParam<'a, O, B>>>
     for Option<SliceParam<'a, O, B>>
 {
-    fn into_nullable(self) -> Option<SliceParam<'a, O, B>> {
+    fn into_slice_param(self) -> Option<SliceParam<'a, O, B>> {
         self
     }
 }
@@ -246,9 +255,9 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
     pub fn ids(
         self,
-        ids: impl Into<SliceParam<'a, i64, i64>>,
+        ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> ListAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
-        let ids = ids.into();
+        let ids = ids.into_slice_param();
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -343,9 +352,9 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
     pub fn ids(
         self,
-        ids: impl Into<SliceParam<'a, i64, i64>>,
+        ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> ListAuthorsByTwoIdListsBuilder<'a, (SliceParam<'a, i64, i64>, BackupIds)> {
-        let ids = ids.into();
+        let ids = ids.into_slice_param();
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -357,9 +366,9 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
     pub fn backup_ids(
         self,
-        backup_ids: impl Into<SliceParam<'a, i64, i64>>,
+        backup_ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, SliceParam<'a, i64, i64>)> {
-        let backup_ids = backup_ids.into();
+        let backup_ids = backup_ids.into_slice_param();
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -464,10 +473,10 @@ impl<'a, MinId, SkipIds, ExcludedName>
 {
     pub fn ids(
         self,
-        ids: impl Into<SliceParam<'a, i64, i64>>,
+        ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> ListAuthorsByIDsMixedBuilder<'a, (SliceParam<'a, i64, i64>, MinId, SkipIds, ExcludedName)>
     {
-        let ids = ids.into();
+        let ids = ids.into_slice_param();
         let ((), min_id, skip_ids, excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -496,10 +505,10 @@ impl<'a, Ids, MinId, ExcludedName>
 {
     pub fn skip_ids(
         self,
-        skip_ids: impl Into<SliceParam<'a, i64, i64>>,
+        skip_ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, SliceParam<'a, i64, i64>, ExcludedName)>
     {
-        let skip_ids = skip_ids.into();
+        let skip_ids = skip_ids.into_slice_param();
         let (ids, min_id, (), excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -586,9 +595,9 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
     pub fn ids(
         self,
-        ids: impl Into<SliceParam<'a, i64, i64>>,
+        ids: impl IntoSliceParam<SliceParam<'a, i64, i64>>,
     ) -> DeleteAuthorsByIDsBuilder<'a, (SliceParam<'a, i64, i64>,)> {
-        let ids = ids.into();
+        let ids = ids.into_slice_param();
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -679,9 +688,9 @@ pub struct ListAuthorsByNamesBuilder<'a, Fields = ((),)> {
 impl<'a> ListAuthorsByNamesBuilder<'a, ((),)> {
     pub fn names(
         self,
-        names: impl Into<SliceParam<'a, String, str>>,
+        names: impl IntoSliceParam<SliceParam<'a, String, str>>,
     ) -> ListAuthorsByNamesBuilder<'a, (SliceParam<'a, String, str>,)> {
-        let names = names.into();
+        let names = names.into_slice_param();
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByNamesBuilder {
