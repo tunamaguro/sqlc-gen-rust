@@ -27,10 +27,12 @@ pub(super) trait DbCrate {
         proc_macro2::TokenStream::new()
     }
 
-    /// Generate the `SqlcSlice` trait and its helpers.
+    /// Generate helper types for one-dimensional list parameters.
     ///
-    /// Only emitted when at least one query takes a list parameter.
-    fn slice_support(&self) -> proc_macro2::TokenStream;
+    /// Only emitted when at least one query takes such a parameter.
+    fn slice_support(&self) -> proc_macro2::TokenStream {
+        proc_macro2::TokenStream::new()
+    }
 
     /// Generate enum
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream;
@@ -117,10 +119,14 @@ struct QueryAst<'a> {
     pub lifetime: syn::Lifetime,
     query: &'a Query,
     kind: DataBaseKind,
+    /// Trait object type of an element of a one-dimensional list parameter
+    elem_dyn: proc_macro2::TokenStream,
+    /// If set, list parameters are stored as `Wrapper<'a, T>` in the query struct
+    array_wrapper: Option<syn::Ident>,
 }
 
 impl<'a> QueryAst<'a> {
-    fn new(query: &'a Query, kind: DataBaseKind) -> Self {
+    fn new(query: &'a Query, kind: DataBaseKind, elem_dyn: proc_macro2::TokenStream) -> Self {
         let ident = crate::value_ident(&query.query_name);
         let lifetime = syn::Lifetime::new("'a", proc_macro2::Span::call_site());
         Self {
@@ -128,6 +134,46 @@ impl<'a> QueryAst<'a> {
             lifetime,
             query,
             kind,
+            elem_dyn,
+            array_wrapper: None,
+        }
+    }
+
+    /// Store list parameters as `wrapper<'a, T>` instead of the slice passed to the builder.
+    fn with_array_wrapper(mut self, wrapper: syn::Ident) -> Self {
+        self.array_wrapper = Some(wrapper);
+        self
+    }
+
+    /// Type of a field in the query struct
+    fn field_type(&self, typ: &query::RsColType) -> proc_macro2::TokenStream {
+        match &self.array_wrapper {
+            Some(wrapper) if typ.is_slice_param() => {
+                let lifetime = &self.lifetime;
+                let owned = typ.owned_type();
+                let wrapped = quote::quote! {#wrapper<#lifetime, #owned>};
+                if typ.is_optional() {
+                    quote::quote! {Option<#wrapped>}
+                } else {
+                    wrapped
+                }
+            }
+            _ => typ.to_param_tokens(&self.lifetime, &self.elem_dyn),
+        }
+    }
+
+    /// Expression converting a builder value into a query struct field
+    fn field_init(&self, field: &query::ColumnField) -> proc_macro2::TokenStream {
+        let name = &field.name;
+        match &self.array_wrapper {
+            Some(wrapper) if field.typ.is_slice_param() => {
+                if field.typ.is_optional() {
+                    quote::quote! {#name: #name.map(#wrapper::new)}
+                } else {
+                    quote::quote! {#name: #wrapper::new(#name)}
+                }
+            }
+            _ => quote::quote! {#name},
         }
     }
 
@@ -167,7 +213,7 @@ impl<'a> QueryAst<'a> {
         let typ_list = self
             .fields()
             .map(|f| &f.typ)
-            .map(|typ| typ.to_param_tokens(lifetime))
+            .map(|typ| typ.to_param_tokens(lifetime, &self.elem_dyn))
             .collect::<Vec<_>>();
 
         // implement `GetXXX::builder`
@@ -268,7 +314,12 @@ impl<'a> QueryAst<'a> {
         let typ_list = self
             .fields()
             .map(|f| &f.typ)
-            .map(|typ| typ.to_param_tokens(lifetime))
+            .map(|typ| typ.to_param_tokens(lifetime, &self.elem_dyn))
+            .collect::<Vec<_>>();
+
+        let field_inits = self
+            .fields()
+            .map(|f| self.field_init(f))
             .collect::<Vec<_>>();
 
         let build_struct = if self.need_lifetime() {
@@ -313,7 +364,7 @@ impl<'a> QueryAst<'a> {
                         #(#query_builder)*
 
                         #struct_ident{
-                            #(#field_list,)*
+                            #(#field_inits,)*
                             __query: #query_ident.into()
                         }
                     }
@@ -325,7 +376,7 @@ impl<'a> QueryAst<'a> {
                     pub fn build(self)->#build_struct{
                         let (#(#field_list,)*) = self.fields;
                         #struct_ident{
-                            #(#field_list,)*
+                            #(#field_inits,)*
                         }
                     }
                 }
@@ -348,7 +399,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
         let fields = self.fields().map(|f| {
             let name = &f.name;
-            let typ = f.typ.to_param_tokens(&self.lifetime);
+            let typ = self.field_type(&f.typ);
             quote::quote! {#name:#typ}
         });
         let ident = &self.ident;
@@ -431,79 +482,5 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
         };
 
         tokens.extend(tt);
-    }
-}
-
-/// Generate the `SqlcSlice` trait and its blanket implementations.
-///
-/// `elem_dyn` is the trait object each element is exposed as (e.g. `dyn ToSql + Sync`),
-/// and `elem_bound` is the bound an element type must satisfy to be exposed as it.
-fn make_slice_trait(
-    elem_dyn: &proc_macro2::TokenStream,
-    elem_bound: &proc_macro2::TokenStream,
-    supertrait: Option<proc_macro2::TokenStream>,
-) -> proc_macro2::TokenStream {
-    let supertrait = supertrait.map(|s| quote::quote! {: #s});
-    quote::quote! {
-        /// A list of values bound to an array or `sqlc.slice` parameter.
-        ///
-        /// `T` is the Rust type of an element and `B` is a borrowed form of it
-        /// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
-        /// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
-        /// `&[&str]` and `&Vec<String>` can all be passed without allocating.
-        pub trait SqlcSlice<T, B: ?Sized = T> #supertrait {
-            /// Number of elements.
-            fn sqlc_len(&self) -> usize;
-            /// Element at `index`. `index` must be less than `sqlc_len()`.
-            fn sqlc_get(&self, index: usize) -> &(#elem_dyn);
-        }
-
-        impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
-        where
-            U: std::borrow::Borrow<B> + #elem_bound,
-        {
-            fn sqlc_len(&self) -> usize {
-                self.len()
-            }
-            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
-                &self[index]
-            }
-        }
-
-        impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
-        where
-            U: std::borrow::Borrow<B> + #elem_bound,
-        {
-            fn sqlc_len(&self) -> usize {
-                N
-            }
-            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
-                &self[index]
-            }
-        }
-
-        impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
-        where
-            U: std::borrow::Borrow<B> + #elem_bound,
-        {
-            fn sqlc_len(&self) -> usize {
-                self.len()
-            }
-            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
-                &self[index]
-            }
-        }
-
-        impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
-        where
-            S: SqlcSlice<T, B> + ?Sized,
-        {
-            fn sqlc_len(&self) -> usize {
-                (**self).sqlc_len()
-            }
-            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
-                (**self).sqlc_get(index)
-            }
-        }
     }
 }

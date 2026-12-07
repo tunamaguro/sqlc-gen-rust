@@ -158,20 +158,23 @@ See below for examples with other supported crates.
 
 ### Array and `sqlc.slice` parameters
 
-One-dimensional array parameters (e.g. `bigint[]`, `text[]`) and `sqlc.slice` parameters are generated as `&dyn SqlcSlice<T, B>`, where `T` is the element type and `B` is its borrowed form (`rs_slice`).
-`SqlcSlice` is implemented for `[U]`, `[U; N]`, `Vec<U>` and references to them where `U: Borrow<B>`, so you can pass borrowed elements without collecting them into a new `Vec`.
+One-dimensional array parameters (e.g. `bigint[]`, `text[]`) and `sqlc.slice` parameters take a slice of trait objects, so elements can be passed by reference without converting them to the column's Rust type.
+
+| crate | parameter type |
+| ----- | -------------- |
+| postgres / tokio-postgres / deadpool-postgres | `&[&(dyn ToSql + Sync)]` |
+| sqlx-postgres / sqlx-mysql / sqlx-sqlite | `&[&(dyn for<'q> sqlx::Encode<'q, DB> + Sync)]` |
+| rusqlite | `&[&dyn rusqlite::ToSql]` |
 
 ```rust
-let names = ["alice", "bob"];
-let ids = vec![1_i64, 2, 3];
-
+let name = "alice".to_string();
 let query = ListUsers::builder()
-    .names(&names) // `text[]` accepts `&[&str]` as well as `&[String]`
-    .ids(&ids) // `Vec<i64>` can be passed directly
+    .names(&[&name, &"bob"]) // `&String` and `&str` for `text[]`
+    .ids(&[&1_i64, &2])
     .build();
 ```
 
-An empty literal needs a type annotation, e.g. `.ids(&[0_i64; 0])`.
+Element types are not checked at compile time. postgres crates check each element at runtime; with sqlx, each element is sent as the column's type.
 
 ## Options
 

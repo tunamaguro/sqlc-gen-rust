@@ -28,48 +28,28 @@ mod tests {
         seed_authors(conn);
 
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&[0_i64; 0])
+            .ids(&[])
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 0);
 
-        let ids = [2i64];
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&ids)
+            .ids(&[&2i64])
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 1);
         assert_eq!(authors[0].id, 2);
 
-        let ids = [1i64, 3i64];
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&ids)
+            .ids(&[&1i64, &3i64])
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 2);
         assert_eq!(authors[0].id, 1);
         assert_eq!(authors[1].id, 3);
-
-        // Borrowed elements are accepted without collecting into a new Vec
-        let id_refs = [&ids[0], &ids[1]];
-        let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&id_refs)
-            .build()
-            .query_many(conn)
-            .unwrap();
-        assert_eq!(authors.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
-
-        // Vec is accepted as is
-        let id_vec = ids.to_vec();
-        let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&id_vec)
-            .build()
-            .query_many(conn)
-            .unwrap();
-        assert_eq!(authors.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
     }
 
     #[test_context(RusqliteContext)]
@@ -80,28 +60,25 @@ mod tests {
         seed_authors(conn);
 
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&[0_i64; 0])
-            .backup_ids(&[0_i64; 0])
+            .ids(&[])
+            .backup_ids(&[])
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 0);
 
-        let ids = [1i64];
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&ids)
-            .backup_ids(&[0_i64; 0])
+            .ids(&[&1i64])
+            .backup_ids(&[])
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 1);
         assert_eq!(authors[0].id, 1);
 
-        let ids = [1i64, 2i64];
-        let backup_ids = [3i64];
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&ids)
-            .backup_ids(&backup_ids)
+            .ids(&[&1i64, &2i64])
+            .backup_ids(&[&3i64])
             .build()
             .query_many(conn)
             .unwrap();
@@ -116,21 +93,19 @@ mod tests {
         seed_authors(conn);
 
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&[0_i64; 0])
+            .ids(&[])
             .id(1)
-            .skip_ids(&[0_i64; 0])
+            .skip_ids(&[])
             .name("X")
             .build()
             .query_many(conn)
             .unwrap();
         assert_eq!(authors.len(), 0);
 
-        let ids = [1i64];
-        let skip_ids = [2i64];
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&ids)
+            .ids(&[&1i64])
             .id(1)
-            .skip_ids(&skip_ids)
+            .skip_ids(&[&2i64])
             .name("X")
             .build()
             .query_many(conn)
@@ -138,12 +113,10 @@ mod tests {
         assert_eq!(authors.len(), 1);
         assert_eq!(authors[0].id, 1);
 
-        let ids = [1i64, 2i64, 3i64];
-        let skip_ids = [2i64];
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&ids)
+            .ids(&[&1i64, &2i64, &3i64])
             .id(1)
-            .skip_ids(&skip_ids)
+            .skip_ids(&[&2i64])
             .name("Alice")
             .build()
             .query_many(conn)

@@ -6,6 +6,7 @@ mod tests {
     use super::queries::*;
     use test_context::test_context;
     use test_utils::PgTokioTestContext;
+    use tokio_postgres::types::ToSql;
 
     async fn migrate_db(client: &mut impl tokio_postgres::GenericClient) {
         const QUERIES: &[&str] = &[
@@ -38,9 +39,10 @@ mod tests {
             .unwrap();
 
         // Create venue
-        // `&[&str]` is accepted for a `text[]` parameter
-        let tags = ["rock", "punk"];
-        let statuses = vec![Status::Open, Status::Closed];
+        // Elements are passed as `&dyn ToSql`, so `&String` and `&str` can be mixed
+        let rock = "rock".to_string();
+        let tags: [&(dyn ToSql + Sync); 2] = [&rock, &"punk"];
+        let statuses: [&(dyn ToSql + Sync); 2] = [&Status::Open, &Status::Closed];
         let create_venue = CreateVenue::builder()
             .slug("the-fillmore")
             .name("The Fillmore")

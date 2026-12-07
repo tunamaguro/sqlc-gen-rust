@@ -209,10 +209,19 @@ impl RsColType {
 
     /// Whether this column is passed as a one-dimensional list (`T[]` or `sqlc.slice`).
     ///
-    /// Such parameters are accepted as `&dyn SqlcSlice<T, B>` so that callers can pass
-    /// `&[T]`, `&[&B]`, `Vec<T>` and so on without allocating.
+    /// Such parameters are accepted as a slice of trait objects (e.g. `&[&dyn ToSql]`)
+    /// so that callers can pass borrowed values without converting them to `T`.
     pub(crate) fn is_slice_param(&self) -> bool {
         self.dim == 1
+    }
+
+    pub(crate) fn is_optional(&self) -> bool {
+        self.optional
+    }
+
+    /// Rust type of an element
+    pub(crate) fn owned_type(&self) -> proc_macro2::TokenStream {
+        self.rs_type.owned()
     }
 
     pub(crate) fn new_with_type(
@@ -263,21 +272,21 @@ impl RsColType {
     }
 
     /// Convert to tokens for function parameter struct
-    pub(crate) fn to_param_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
+    ///
+    /// `elem_dyn` is the trait object type used for elements of a one-dimensional list
+    /// parameter (e.g. `dyn ToSql + Sync`).
+    pub(crate) fn to_param_tokens(
+        &self,
+        life_time: &syn::Lifetime,
+        elem_dyn: &proc_macro2::TokenStream,
+    ) -> proc_macro2::TokenStream {
         let wrapped_type = match self.dim {
             0 => {
                 let slice_type = self.rs_type.slice();
                 quote::quote! {#slice_type}
             }
             1 => {
-                let owned_type = self.rs_type.owned();
-                let slice_trait = if self.rs_type.slice.is_some() {
-                    let slice_type = self.rs_type.slice();
-                    quote::quote! {SqlcSlice<#owned_type, #slice_type>}
-                } else {
-                    quote::quote! {SqlcSlice<#owned_type>}
-                };
-                quote::quote! {dyn #slice_trait}
+                quote::quote! {[&#life_time (#elem_dyn)]}
             }
             _ => {
                 let mut base_type = self.rs_type.owned();

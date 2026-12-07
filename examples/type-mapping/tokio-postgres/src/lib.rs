@@ -33,7 +33,6 @@ mod tests {
         let client = &ctx.client;
         migrate_db(client).await;
 
-        let bool_array_val = vec![true, false];
         let bytea_val = vec![1, 2, 3, 4, 5];
         let hstore_val: HashMap<String, Option<String>> =
             HashMap::from_iter([("type".to_string(), Some("hstore".to_string()))]);
@@ -48,7 +47,7 @@ mod tests {
 
         let q = queries::InsertMapping::builder()
             .bool_val(true)
-            .bool_array_val(&bool_array_val)
+            .bool_array_val(&[&true, &false])
             .char_val(1)
             .smallint_val(2)
             .int_val(3)

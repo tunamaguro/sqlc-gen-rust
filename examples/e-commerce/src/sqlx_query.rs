@@ -65,74 +65,20 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
-/// A list of values bound to an array or `sqlc.slice` parameter.
-///
-/// `T` is the Rust type of an element and `B` is a borrowed form of it
-/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
-/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
-/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
-pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
-    /// Number of elements.
-    fn sqlc_len(&self) -> usize;
-    /// Element at `index`. `index` must be less than `sqlc_len()`.
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync);
+/// An element of a list parameter, bound as type `T`.
+pub struct SqlcElem<'a, T> {
+    elem: &'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync),
+    _marker: std::marker::PhantomData<fn() -> T>,
 }
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
-        &self[index]
+impl<'a, T> SqlcElem<'a, T> {
+    pub fn new(elem: &'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)) -> Self {
+        Self {
+            elem,
+            _marker: std::marker::PhantomData,
+        }
     }
 }
-impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        N
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
-where
-    S: SqlcSlice<T, B> + ?Sized,
-{
-    fn sqlc_len(&self) -> usize {
-        (**self).sqlc_len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
-        (**self).sqlc_get(index)
-    }
-}
-/// An element of [`SqlcSlice`], bound as `T`.
-pub struct SqlcSliceElem<'a, T>(
-    &'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync),
-    std::marker::PhantomData<fn() -> T>,
-);
-impl<T> Clone for SqlcSliceElem<'_, T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<T> Copy for SqlcSliceElem<'_, T> {}
-impl<T: sqlx::Type<sqlx::Postgres>> sqlx::Type<sqlx::Postgres> for SqlcSliceElem<'_, T> {
+impl<T: sqlx::Type<sqlx::Postgres>> sqlx::Type<sqlx::Postgres> for SqlcElem<'_, T> {
     fn type_info() -> <sqlx::Postgres as sqlx::Database>::TypeInfo {
         T::type_info()
     }
@@ -140,47 +86,37 @@ impl<T: sqlx::Type<sqlx::Postgres>> sqlx::Type<sqlx::Postgres> for SqlcSliceElem
         T::compatible(ty)
     }
 }
-impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcSliceElem<'_, T> {
+impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcElem<'_, T> {
     fn encode_by_ref(
         &self,
         buf: &mut <sqlx::Postgres as sqlx::Database>::ArgumentBuffer,
     ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-        self.0.encode_by_ref(buf)
+        self.elem.encode_by_ref(buf)
     }
     fn produces(&self) -> Option<<sqlx::Postgres as sqlx::Database>::TypeInfo> {
-        self.0.produces()
+        self.elem.produces()
     }
     fn size_hint(&self) -> usize {
-        self.0.size_hint()
+        self.elem.size_hint()
     }
 }
-impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-    /// Number of elements.
-    pub fn len(&self) -> usize {
-        self.sqlc_len()
-    }
-    /// Returns `true` if there are no elements.
-    pub fn is_empty(&self) -> bool {
-        self.sqlc_len() == 0
-    }
-    /// Iterate over the elements.
-    pub fn iter(&'s self) -> impl Iterator<Item = SqlcSliceElem<'s, T>> + Clone + 's {
-        (0..self.sqlc_len()).map(move |i| SqlcSliceElem(self.sqlc_get(i), std::marker::PhantomData))
+/// A list parameter encoded as a one-dimensional PostgreSQL array of `T`.
+///
+/// Each element is encoded with its own `Encode` implementation, so borrowed
+/// values (e.g. `&str` for `text[]`) can be passed without converting them to `T`.
+pub struct SqlcArray<'a, T> {
+    elems: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)],
+    _marker: std::marker::PhantomData<fn() -> T>,
+}
+impl<'a, T> SqlcArray<'a, T> {
+    pub fn new(elems: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)]) -> Self {
+        Self {
+            elems,
+            _marker: std::marker::PhantomData,
+        }
     }
 }
-impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType for SqlcSliceElem<'_, T> {
-    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
-        T::array_type_info()
-    }
-    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
-        T::array_compatible(ty)
-    }
-}
-/// Encodes the list as a one-dimensional PostgreSQL array.
-impl<T, B: ?Sized> sqlx::Type<sqlx::Postgres> for dyn SqlcSlice<T, B> + '_
-where
-    T: sqlx::postgres::PgHasArrayType,
-{
+impl<T: sqlx::postgres::PgHasArrayType> sqlx::Type<sqlx::Postgres> for SqlcArray<'_, T> {
     fn type_info() -> sqlx::postgres::PgTypeInfo {
         T::array_type_info()
     }
@@ -188,8 +124,7 @@ where
         T::array_compatible(ty)
     }
 }
-/// Encodes the list as a one-dimensional PostgreSQL array.
-impl<'q, T, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for &(dyn SqlcSlice<T, B> + '_)
+impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcArray<'_, T>
 where
     T: sqlx::Type<sqlx::Postgres> + sqlx::postgres::PgHasArrayType,
 {
@@ -198,7 +133,19 @@ where
         buf: &mut sqlx::postgres::PgArgumentBuffer,
     ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
         use sqlx::postgres::PgBindIterExt;
-        self.iter().bind_iter().encode(buf)
+        self.elems
+            .iter()
+            .map(|elem| SqlcElem::<T>::new(*elem))
+            .bind_iter()
+            .encode(buf)
+    }
+}
+impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType for SqlcElem<'_, T> {
+    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
+        T::array_type_info()
+    }
+    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        T::array_compatible(ty)
     }
 }
 #[derive(Debug, Clone, Copy, sqlx::Type)]
@@ -1128,7 +1075,7 @@ pub struct SearchProducts<'a> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a dyn SqlcSlice<i32>,
+    category_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)],
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -1164,7 +1111,7 @@ impl<'a> SearchProducts<'a> {
         let q = q.bind(self.limit);
         let q = q.bind(self.offset);
         let q = q.bind(self.name);
-        let q = q.bind(self.category_ids);
+        let q = q.bind(SqlcArray::<i32>::new(self.category_ids));
         let q = q.bind(self.min_price);
         let q = q.bind(self.max_price);
         q
@@ -1181,7 +1128,7 @@ impl<'a> SearchProducts<'a> {
         let q = q.bind(self.limit);
         let q = q.bind(self.offset);
         let q = q.bind(self.name);
-        let q = q.bind(self.category_ids);
+        let q = q.bind(SqlcArray::<i32>::new(self.category_ids));
         let q = q.bind(self.min_price);
         let q = q.bind(self.max_price);
         q
@@ -1265,14 +1212,14 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
 {
     pub fn category_ids(
         self,
-        category_ids: &'a dyn SqlcSlice<i32>,
+        category_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)],
     ) -> SearchProductsBuilder<
         'a,
         (
             Limit,
             Offset,
             Name,
-            &'a dyn SqlcSlice<i32>,
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)],
             MinPrice,
             MaxPrice,
         ),
@@ -1322,7 +1269,7 @@ impl<'a>
             i32,
             i32,
             Option<&'a str>,
-            &'a dyn SqlcSlice<i32>,
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync)],
             Option<i32>,
             Option<i32>,
         ),

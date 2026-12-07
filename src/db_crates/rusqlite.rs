@@ -146,31 +146,6 @@ impl DbCrate for Rusqlite {
         Box::new(SqliteTypeMap::new())
     }
 
-    fn slice_support(&self) -> proc_macro2::TokenStream {
-        let elem_dyn = quote::quote! {dyn rusqlite::ToSql};
-        let elem_bound = quote::quote! {rusqlite::ToSql};
-        let slice_trait = super::make_slice_trait(&elem_dyn, &elem_bound, None);
-
-        quote::quote! {
-            #slice_trait
-
-            impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-                /// Number of elements.
-                pub fn len(&self) -> usize {
-                    self.sqlc_len()
-                }
-                /// Returns `true` if there are no elements.
-                pub fn is_empty(&self) -> bool {
-                    self.sqlc_len() == 0
-                }
-                /// Iterate over the elements.
-                pub fn iter(&'s self) -> impl Iterator<Item = &'s dyn rusqlite::ToSql> + 's {
-                    (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
-                }
-            }
-        }
-    }
-
     fn init(&self) -> proc_macro2::TokenStream {
         quote::quote! {
             pub trait RusqliteClient {
@@ -202,7 +177,11 @@ impl DbCrate for Rusqlite {
         row: &crate::query::ReturningRows,
         query: &crate::query::Query,
     ) -> proc_macro2::TokenStream {
-        let query_ast = super::QueryAst::new(query, crate::db_crates::DataBaseKind::Sqlite);
+        let query_ast = super::QueryAst::new(
+            query,
+            crate::db_crates::DataBaseKind::Sqlite,
+            quote::quote! {dyn rusqlite::ToSql},
+        );
         let builder_tt = query_ast.make_builder();
 
         let query_fns = match query.annotation {
@@ -258,7 +237,7 @@ impl DbCrate for Rusqlite {
                     let name = &f.name;
                     if f.typ.is_array() {
                         quote::quote! {
-                            self.#name.iter()
+                            self.#name.iter().map(|v| v as &dyn rusqlite::ToSql)
                         }
                     } else {
                         quote::quote! {core::iter::once(&self.#name as &dyn rusqlite::ToSql)}

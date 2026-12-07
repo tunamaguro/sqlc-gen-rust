@@ -2,74 +2,20 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.14
 
-/// A list of values bound to an array or `sqlc.slice` parameter.
-///
-/// `T` is the Rust type of an element and `B` is a borrowed form of it
-/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
-/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
-/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
-pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
-    /// Number of elements.
-    fn sqlc_len(&self) -> usize;
-    /// Element at `index`. `index` must be less than `sqlc_len()`.
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync);
+/// An element of a list parameter, bound as type `T`.
+pub struct SqlcElem<'a, T> {
+    elem: &'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync),
+    _marker: std::marker::PhantomData<fn() -> T>,
 }
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync) {
-        &self[index]
+impl<'a, T> SqlcElem<'a, T> {
+    pub fn new(elem: &'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)) -> Self {
+        Self {
+            elem,
+            _marker: std::marker::PhantomData,
+        }
     }
 }
-impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        N
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
-where
-    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
-where
-    S: SqlcSlice<T, B> + ?Sized,
-{
-    fn sqlc_len(&self) -> usize {
-        (**self).sqlc_len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync) {
-        (**self).sqlc_get(index)
-    }
-}
-/// An element of [`SqlcSlice`], bound as `T`.
-pub struct SqlcSliceElem<'a, T>(
-    &'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync),
-    std::marker::PhantomData<fn() -> T>,
-);
-impl<T> Clone for SqlcSliceElem<'_, T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<T> Copy for SqlcSliceElem<'_, T> {}
-impl<T: sqlx::Type<sqlx::MySql>> sqlx::Type<sqlx::MySql> for SqlcSliceElem<'_, T> {
+impl<T: sqlx::Type<sqlx::MySql>> sqlx::Type<sqlx::MySql> for SqlcElem<'_, T> {
     fn type_info() -> <sqlx::MySql as sqlx::Database>::TypeInfo {
         T::type_info()
     }
@@ -77,32 +23,18 @@ impl<T: sqlx::Type<sqlx::MySql>> sqlx::Type<sqlx::MySql> for SqlcSliceElem<'_, T
         T::compatible(ty)
     }
 }
-impl<'q, T> sqlx::Encode<'q, sqlx::MySql> for SqlcSliceElem<'_, T> {
+impl<'q, T> sqlx::Encode<'q, sqlx::MySql> for SqlcElem<'_, T> {
     fn encode_by_ref(
         &self,
         buf: &mut <sqlx::MySql as sqlx::Database>::ArgumentBuffer,
     ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-        self.0.encode_by_ref(buf)
+        self.elem.encode_by_ref(buf)
     }
     fn produces(&self) -> Option<<sqlx::MySql as sqlx::Database>::TypeInfo> {
-        self.0.produces()
+        self.elem.produces()
     }
     fn size_hint(&self) -> usize {
-        self.0.size_hint()
-    }
-}
-impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-    /// Number of elements.
-    pub fn len(&self) -> usize {
-        self.sqlc_len()
-    }
-    /// Returns `true` if there are no elements.
-    pub fn is_empty(&self) -> bool {
-        self.sqlc_len() == 0
-    }
-    /// Iterate over the elements.
-    pub fn iter(&'s self) -> impl Iterator<Item = SqlcSliceElem<'s, T>> + Clone + 's {
-        (0..self.sqlc_len()).map(move |i| SqlcSliceElem(self.sqlc_get(i), std::marker::PhantomData))
+        self.elem.size_hint()
     }
 }
 pub struct ListAuthorsByIDsRow {
@@ -124,7 +56,7 @@ where
     }
 }
 pub struct ListAuthorsByIDs<'a> {
-    ids: &'a dyn SqlcSlice<i64>,
+    ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
     __query: String,
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -141,7 +73,10 @@ impl<'a> ListAuthorsByIDs<'a> {
         self,
     ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.persistent(false);
         q
     }
@@ -154,7 +89,10 @@ impl<'a> ListAuthorsByIDs<'a> {
         <sqlx::MySql as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.persistent(false);
         q
     }
@@ -183,8 +121,9 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
     pub fn ids(
         self,
-        ids: &'a dyn SqlcSlice<i64>,
-    ) -> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
+        ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> ListAuthorsByIDsBuilder<'a, (&'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],)>
+    {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -193,7 +132,9 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
+impl<'a>
+    ListAuthorsByIDsBuilder<'a, (&'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],)>
+{
     pub fn build(self) -> ListAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = ListAuthorsByIDs::QUERY;
@@ -232,8 +173,8 @@ where
     }
 }
 pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a dyn SqlcSlice<i64>,
-    backup_ids: &'a dyn SqlcSlice<i64>,
+    ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    backup_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
     __query: String,
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
@@ -251,8 +192,14 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         self,
     ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
-        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
+        let q = self
+            .backup_ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.persistent(false);
         q
     }
@@ -265,8 +212,14 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         <sqlx::MySql as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
-        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
+        let q = self
+            .backup_ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.persistent(false);
         q
     }
@@ -295,8 +248,14 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
     pub fn ids(
         self,
-        ids: &'a dyn SqlcSlice<i64>,
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, BackupIds)> {
+        ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> ListAuthorsByTwoIdListsBuilder<
+        'a,
+        (
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            BackupIds,
+        ),
+    > {
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -308,8 +267,14 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
     pub fn backup_ids(
         self,
-        backup_ids: &'a dyn SqlcSlice<i64>,
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a dyn SqlcSlice<i64>)> {
+        backup_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> ListAuthorsByTwoIdListsBuilder<
+        'a,
+        (
+            Ids,
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+        ),
+    > {
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -318,7 +283,15 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, &'a dyn SqlcSlice<i64>)> {
+impl<'a>
+    ListAuthorsByTwoIdListsBuilder<
+        'a,
+        (
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+        ),
+    >
+{
     pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
         let (ids, backup_ids) = self.fields;
         let __query = ListAuthorsByTwoIdLists::QUERY;
@@ -368,9 +341,9 @@ where
     }
 }
 pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a dyn SqlcSlice<i64>,
+    ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
     id: i64,
-    skip_ids: &'a dyn SqlcSlice<i64>,
+    skip_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
     name: &'a str,
     __query: String,
 }
@@ -391,9 +364,15 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         self,
     ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .skip_ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -407,9 +386,15 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         <sqlx::MySql as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .skip_ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -439,8 +424,16 @@ pub struct ListAuthorsByIDsMixedBuilder<'a, Fields = ((), (), (), ())> {
 impl<'a, Id, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, ((), Id, SkipIds, Name)> {
     pub fn ids(
         self,
-        ids: &'a dyn SqlcSlice<i64>,
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, Id, SkipIds, Name)> {
+        ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> ListAuthorsByIDsMixedBuilder<
+        'a,
+        (
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            Id,
+            SkipIds,
+            Name,
+        ),
+    > {
         let ((), id, skip_ids, name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -462,8 +455,16 @@ impl<'a, Ids, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, (), SkipIds,
 impl<'a, Ids, Id, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, (), Name)> {
     pub fn skip_ids(
         self,
-        skip_ids: &'a dyn SqlcSlice<i64>,
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a dyn SqlcSlice<i64>, Name)> {
+        skip_ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> ListAuthorsByIDsMixedBuilder<
+        'a,
+        (
+            Ids,
+            Id,
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            Name,
+        ),
+    > {
         let (ids, id, (), name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -486,7 +487,15 @@ impl<'a, Ids, Id, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, SkipIds, (
     }
 }
 impl<'a>
-    ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, i64, &'a dyn SqlcSlice<i64>, &'a str)>
+    ListAuthorsByIDsMixedBuilder<
+        'a,
+        (
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            i64,
+            &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+            &'a str,
+        ),
+    >
 {
     pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
         let (ids, id, skip_ids, name) = self.fields;
@@ -521,7 +530,7 @@ impl<'a>
     }
 }
 pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a dyn SqlcSlice<i64>,
+    ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
     __query: String,
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
@@ -536,7 +545,10 @@ impl<'a> DeleteAuthorsByIDs<'a> {
         self,
     ) -> sqlx::query::Query<'static, sqlx::MySql, <sqlx::MySql as sqlx::Database>::Arguments> {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self
+            .ids
+            .iter()
+            .fold(q, |q, item| q.bind(SqlcElem::<i64>::new(*item)));
         let q = q.persistent(false);
         q
     }
@@ -565,8 +577,11 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
     pub fn ids(
         self,
-        ids: &'a dyn SqlcSlice<i64>,
-    ) -> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
+        ids: &'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],
+    ) -> DeleteAuthorsByIDsBuilder<
+        'a,
+        (&'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],),
+    > {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -575,7 +590,9 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
+impl<'a>
+    DeleteAuthorsByIDsBuilder<'a, (&'a [&'a (dyn for<'q> sqlx::Encode<'q, sqlx::MySql> + Sync)],)>
+{
     pub fn build(self) -> DeleteAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = DeleteAuthorsByIDs::QUERY;

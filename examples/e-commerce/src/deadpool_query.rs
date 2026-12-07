@@ -3,86 +3,28 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use deadpool_postgres::tokio_postgres::types::ToSql;
-/// A list of values bound to an array or `sqlc.slice` parameter.
+/// A list parameter encoded as a one-dimensional PostgreSQL array of `T`.
 ///
-/// `T` is the Rust type of an element and `B` is a borrowed form of it
-/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
-/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
-/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
-pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
-    /// Number of elements.
-    fn sqlc_len(&self) -> usize;
-    /// Element at `index`. `index` must be less than `sqlc_len()`.
-    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync);
+/// Each element is encoded with its own `ToSql` implementation, so borrowed values
+/// (e.g. `&str` for `text[]`) can be passed without converting them to `T`.
+pub struct SqlcArray<'a, T> {
+    elems: &'a [&'a (dyn ToSql + Sync)],
+    _marker: std::marker::PhantomData<fn() -> T>,
 }
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
-where
-    U: std::borrow::Borrow<B> + ToSql + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
-        &self[index]
+impl<'a, T> SqlcArray<'a, T> {
+    pub fn new(elems: &'a [&'a (dyn ToSql + Sync)]) -> Self {
+        Self {
+            elems,
+            _marker: std::marker::PhantomData,
+        }
     }
 }
-impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
-where
-    U: std::borrow::Borrow<B> + ToSql + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        N
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
-where
-    U: std::borrow::Borrow<B> + ToSql + Sync,
-{
-    fn sqlc_len(&self) -> usize {
-        self.len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
-        &self[index]
-    }
-}
-impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
-where
-    S: SqlcSlice<T, B> + ?Sized,
-{
-    fn sqlc_len(&self) -> usize {
-        (**self).sqlc_len()
-    }
-    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
-        (**self).sqlc_get(index)
-    }
-}
-impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-    /// Number of elements.
-    pub fn len(&self) -> usize {
-        self.sqlc_len()
-    }
-    /// Returns `true` if there are no elements.
-    pub fn is_empty(&self) -> bool {
-        self.sqlc_len() == 0
-    }
-    /// Iterate over the elements.
-    pub fn iter(&'s self) -> impl Iterator<Item = &'s (dyn ToSql + Sync)> + 's {
-        (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
-    }
-}
-impl<T, B: ?Sized> std::fmt::Debug for dyn SqlcSlice<T, B> + '_ {
+impl<T> std::fmt::Debug for SqlcArray<'_, T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_list().entries(self.iter()).finish()
+        f.debug_list().entries(self.elems).finish()
     }
 }
-/// Encodes the list as a one-dimensional PostgreSQL array.
-impl<T, B: ?Sized> ToSql for &(dyn SqlcSlice<T, B> + '_)
-where
-    T: ToSql,
-{
+impl<T: ToSql> ToSql for SqlcArray<'_, T> {
     fn to_sql(
         &self,
         ty: &deadpool_postgres::tokio_postgres::types::Type,
@@ -100,7 +42,7 @@ where
             | deadpool_postgres::tokio_postgres::types::Type::INT2_VECTOR => 0,
             _ => 1,
         };
-        let len = i32::try_from(self.sqlc_len())?;
+        let len = i32::try_from(self.elems.len())?;
         out.extend_from_slice(&1_i32.to_be_bytes());
         let flags_at = out.len();
         out.extend_from_slice(&0_i32.to_be_bytes());
@@ -108,7 +50,7 @@ where
         out.extend_from_slice(&len.to_be_bytes());
         out.extend_from_slice(&lower_bound.to_be_bytes());
         let mut has_null = false;
-        for elem in self.iter() {
+        for elem in self.elems {
             let len_at = out.len();
             out.extend_from_slice(&0_i32.to_be_bytes());
             let elem_len = match elem.to_sql_checked(member_type, out)? {
@@ -129,9 +71,7 @@ where
     }
     fn accepts(ty: &deadpool_postgres::tokio_postgres::types::Type) -> bool {
         match ty.kind() {
-            deadpool_postgres::tokio_postgres::types::Kind::Array(member) => {
-                <T as ToSql>::accepts(member)
-            }
+            deadpool_postgres::tokio_postgres::types::Kind::Array(member) => T::accepts(member),
             _ => false,
         }
     }
@@ -965,7 +905,7 @@ pub struct SearchProducts<'a> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a dyn SqlcSlice<i32>,
+    category_ids: SqlcArray<'a, i32>,
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -1106,14 +1046,14 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
 {
     pub fn category_ids(
         self,
-        category_ids: &'a dyn SqlcSlice<i32>,
+        category_ids: &'a [&'a (dyn ToSql + Sync)],
     ) -> SearchProductsBuilder<
         'a,
         (
             Limit,
             Offset,
             Name,
-            &'a dyn SqlcSlice<i32>,
+            &'a [&'a (dyn ToSql + Sync)],
             MinPrice,
             MaxPrice,
         ),
@@ -1163,7 +1103,7 @@ impl<'a>
             i32,
             i32,
             Option<&'a str>,
-            &'a dyn SqlcSlice<i32>,
+            &'a [&'a (dyn ToSql + Sync)],
             Option<i32>,
             Option<i32>,
         ),
@@ -1175,7 +1115,7 @@ impl<'a>
             limit,
             offset,
             name,
-            category_ids,
+            category_ids: SqlcArray::new(category_ids),
             min_price,
             max_price,
         }

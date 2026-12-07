@@ -450,15 +450,37 @@ impl Sqlx {
         }
     }
 
+    fn elem_dyn(&self) -> proc_macro2::TokenStream {
+        let db = self.database_ident();
+        quote::quote! {dyn for<'q> sqlx::Encode<'q, #db> + Sync}
+    }
+
+    /// Expression of the value bound for `self.#name`.
+    ///
+    /// One-dimensional list parameters are wrapped in `SqlcArray` on PostgreSQL.
+    fn pg_value(field: &crate::query::ColumnField) -> proc_macro2::TokenStream {
+        let name = &field.name;
+        if field.typ.is_slice_param() {
+            let owned = field.typ.owned_type();
+            if field.typ.is_optional() {
+                quote::quote! {self.#name.map(SqlcArray::<#owned>::new)}
+            } else {
+                quote::quote! {SqlcArray::<#owned>::new(self.#name)}
+            }
+        } else {
+            quote::quote! {self.#name}
+        }
+    }
+
     fn query_bind(&self, query: &Query, query_ident: syn::Ident) -> proc_macro2::TokenStream {
         match self {
             Self::Postgres => query
                 .fields
                 .iter()
                 .map(|f| {
-                    let name = &f.name;
+                    let value = Self::pg_value(f);
                     quote::quote! {
-                        let #query_ident =  #query_ident.bind(self.#name);
+                        let #query_ident =  #query_ident.bind(#value);
                     }
                 })
                 .collect(),
@@ -469,8 +491,9 @@ impl Sqlx {
                     let name = &f.name;
 
                     if f.typ.is_array() {
+                        let owned = f.typ.owned_type();
                         quote::quote! {
-                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(item));
+                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(SqlcElem::<#owned>::new(*item)));
                         }
                     } else {
                         quote::quote! {
@@ -521,29 +544,29 @@ impl DbCrate for Sqlx {
 
     fn slice_support(&self) -> proc_macro2::TokenStream {
         let db = self.database_ident();
-        let elem_dyn = quote::quote! {dyn for<'q> sqlx::Encode<'q, #db> + Sync};
-        let elem_bound = quote::quote! {for<'q> sqlx::Encode<'q, #db> + Sync};
-        let slice_trait =
-            super::make_slice_trait(&elem_dyn, &elem_bound, Some(quote::quote! {Sync}));
+        let elem_dyn = self.elem_dyn();
 
-        let pg_array = match self {
+        let helper = match self {
             Sqlx::Postgres => quote::quote! {
-                impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType
-                    for SqlcSliceElem<'_, T>
-                {
-                    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
-                        T::array_type_info()
-                    }
-                    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
-                        T::array_compatible(ty)
+                /// A list parameter encoded as a one-dimensional PostgreSQL array of `T`.
+                ///
+                /// Each element is encoded with its own `Encode` implementation, so borrowed
+                /// values (e.g. `&str` for `text[]`) can be passed without converting them to `T`.
+                pub struct SqlcArray<'a, T> {
+                    elems: &'a [&'a (#elem_dyn)],
+                    _marker: std::marker::PhantomData<fn() -> T>,
+                }
+
+                impl<'a, T> SqlcArray<'a, T> {
+                    pub fn new(elems: &'a [&'a (#elem_dyn)]) -> Self {
+                        Self {
+                            elems,
+                            _marker: std::marker::PhantomData,
+                        }
                     }
                 }
 
-                /// Encodes the list as a one-dimensional PostgreSQL array.
-                impl<T, B: ?Sized> sqlx::Type<sqlx::Postgres> for dyn SqlcSlice<T, B> + '_
-                where
-                    T: sqlx::postgres::PgHasArrayType,
-                {
+                impl<T: sqlx::postgres::PgHasArrayType> sqlx::Type<sqlx::Postgres> for SqlcArray<'_, T> {
                     fn type_info() -> sqlx::postgres::PgTypeInfo {
                         T::array_type_info()
                     }
@@ -552,8 +575,7 @@ impl DbCrate for Sqlx {
                     }
                 }
 
-                /// Encodes the list as a one-dimensional PostgreSQL array.
-                impl<'q, T, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for &(dyn SqlcSlice<T, B> + '_)
+                impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcArray<'_, T>
                 where
                     T: sqlx::Type<sqlx::Postgres> + sqlx::postgres::PgHasArrayType,
                 {
@@ -562,7 +584,20 @@ impl DbCrate for Sqlx {
                         buf: &mut sqlx::postgres::PgArgumentBuffer,
                     ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
                         use sqlx::postgres::PgBindIterExt;
-                        self.iter().bind_iter().encode(buf)
+                        self.elems
+                            .iter()
+                            .map(|elem| SqlcElem::<T>::new(*elem))
+                            .bind_iter()
+                            .encode(buf)
+                    }
+                }
+
+                impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType for SqlcElem<'_, T> {
+                    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
+                        T::array_type_info()
+                    }
+                    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+                        T::array_compatible(ty)
                     }
                 }
             },
@@ -570,23 +605,22 @@ impl DbCrate for Sqlx {
         };
 
         quote::quote! {
-            #slice_trait
+            /// An element of a list parameter, bound as type `T`.
+            pub struct SqlcElem<'a, T> {
+                elem: &'a (#elem_dyn),
+                _marker: std::marker::PhantomData<fn() -> T>,
+            }
 
-            /// An element of [`SqlcSlice`], bound as `T`.
-            pub struct SqlcSliceElem<'a, T>(
-                &'a (dyn for<'q> sqlx::Encode<'q, #db> + Sync),
-                std::marker::PhantomData<fn() -> T>,
-            );
-
-            impl<T> Clone for SqlcSliceElem<'_, T> {
-                fn clone(&self) -> Self {
-                    *self
+            impl<'a, T> SqlcElem<'a, T> {
+                pub fn new(elem: &'a (#elem_dyn)) -> Self {
+                    Self {
+                        elem,
+                        _marker: std::marker::PhantomData,
+                    }
                 }
             }
 
-            impl<T> Copy for SqlcSliceElem<'_, T> {}
-
-            impl<T: sqlx::Type<#db>> sqlx::Type<#db> for SqlcSliceElem<'_, T> {
+            impl<T: sqlx::Type<#db>> sqlx::Type<#db> for SqlcElem<'_, T> {
                 fn type_info() -> <#db as sqlx::Database>::TypeInfo {
                     T::type_info()
                 }
@@ -595,38 +629,22 @@ impl DbCrate for Sqlx {
                 }
             }
 
-            impl<'q, T> sqlx::Encode<'q, #db> for SqlcSliceElem<'_, T> {
+            impl<'q, T> sqlx::Encode<'q, #db> for SqlcElem<'_, T> {
                 fn encode_by_ref(
                     &self,
                     buf: &mut <#db as sqlx::Database>::ArgumentBuffer,
                 ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-                    self.0.encode_by_ref(buf)
+                    self.elem.encode_by_ref(buf)
                 }
                 fn produces(&self) -> Option<<#db as sqlx::Database>::TypeInfo> {
-                    self.0.produces()
+                    self.elem.produces()
                 }
                 fn size_hint(&self) -> usize {
-                    self.0.size_hint()
+                    self.elem.size_hint()
                 }
             }
 
-            impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-                /// Number of elements.
-                pub fn len(&self) -> usize {
-                    self.sqlc_len()
-                }
-                /// Returns `true` if there are no elements.
-                pub fn is_empty(&self) -> bool {
-                    self.sqlc_len() == 0
-                }
-                /// Iterate over the elements.
-                pub fn iter(&'s self) -> impl Iterator<Item = SqlcSliceElem<'s, T>> + Clone + 's {
-                    (0..self.sqlc_len())
-                        .map(move |i| SqlcSliceElem(self.sqlc_get(i), std::marker::PhantomData))
-                }
-            }
-
-            #pg_array
+            #helper
         }
     }
 
@@ -672,7 +690,7 @@ impl DbCrate for Sqlx {
     }
 
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
-        let query_ast = super::QueryAst::new(query, (*self).into());
+        let query_ast = super::QueryAst::new(query, (*self).into(), self.elem_dyn());
         let struct_ident = &query_ast.ident;
 
         let query_fns = {
@@ -778,8 +796,8 @@ impl DbCrate for Sqlx {
                 }
                 (Sqlx::Postgres, Annotation::CopyFrom) => {
                     let add_row = query.fields.iter().map(|x| {
-                        let name = &x.name;
-                        quote::quote! {sink.add(&self.#name).await?;}
+                        let value = Self::pg_value(x);
+                        quote::quote! {sink.add(&#value).await?;}
                     });
                     let sink_ident = CopyDataSink::ident();
                     let sink_error = CopyDataSink::box_error();

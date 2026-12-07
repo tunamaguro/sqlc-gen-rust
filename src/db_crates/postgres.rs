@@ -221,40 +221,33 @@ impl DbCrate for Postgres {
     }
     fn slice_support(&self) -> proc_macro2::TokenStream {
         let types = self.types_path();
-        let elem_dyn = quote::quote! {dyn ToSql + Sync};
-        let elem_bound = quote::quote! {ToSql + Sync};
-        let slice_trait =
-            super::make_slice_trait(&elem_dyn, &elem_bound, Some(quote::quote! {Sync}));
 
         quote::quote! {
-            #slice_trait
+            /// A list parameter encoded as a one-dimensional PostgreSQL array of `T`.
+            ///
+            /// Each element is encoded with its own `ToSql` implementation, so borrowed values
+            /// (e.g. `&str` for `text[]`) can be passed without converting them to `T`.
+            pub struct SqlcArray<'a, T> {
+                elems: &'a [&'a (dyn ToSql + Sync)],
+                _marker: std::marker::PhantomData<fn() -> T>,
+            }
 
-            impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
-                /// Number of elements.
-                pub fn len(&self) -> usize {
-                    self.sqlc_len()
-                }
-                /// Returns `true` if there are no elements.
-                pub fn is_empty(&self) -> bool {
-                    self.sqlc_len() == 0
-                }
-                /// Iterate over the elements.
-                pub fn iter(&'s self) -> impl Iterator<Item = &'s (dyn ToSql + Sync)> + 's {
-                    (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
+            impl<'a, T> SqlcArray<'a, T> {
+                pub fn new(elems: &'a [&'a (dyn ToSql + Sync)]) -> Self {
+                    Self {
+                        elems,
+                        _marker: std::marker::PhantomData,
+                    }
                 }
             }
 
-            impl<T, B: ?Sized> std::fmt::Debug for dyn SqlcSlice<T, B> + '_ {
+            impl<T> std::fmt::Debug for SqlcArray<'_, T> {
                 fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                    f.debug_list().entries(self.iter()).finish()
+                    f.debug_list().entries(self.elems).finish()
                 }
             }
 
-            /// Encodes the list as a one-dimensional PostgreSQL array.
-            impl<T, B: ?Sized> ToSql for &(dyn SqlcSlice<T, B> + '_)
-            where
-                T: ToSql,
-            {
+            impl<T: ToSql> ToSql for SqlcArray<'_, T> {
                 fn to_sql(
                     &self,
                     ty: &#types::Type,
@@ -269,7 +262,7 @@ impl DbCrate for Postgres {
                         #types::Type::OID_VECTOR | #types::Type::INT2_VECTOR => 0,
                         _ => 1,
                     };
-                    let len = i32::try_from(self.sqlc_len())?;
+                    let len = i32::try_from(self.elems.len())?;
 
                     out.extend_from_slice(&1_i32.to_be_bytes()); // number of dimensions
                     let flags_at = out.len();
@@ -279,9 +272,10 @@ impl DbCrate for Postgres {
                     out.extend_from_slice(&lower_bound.to_be_bytes());
 
                     let mut has_null = false;
-                    for elem in self.iter() {
+                    for elem in self.elems {
                         let len_at = out.len();
                         out.extend_from_slice(&0_i32.to_be_bytes());
+                        // `to_sql_checked` also checks the element type at runtime
                         let elem_len = match elem.to_sql_checked(member_type, out)? {
                             #types::IsNull::No => i32::try_from(out.len() - len_at - 4)?,
                             #types::IsNull::Yes => {
@@ -300,7 +294,7 @@ impl DbCrate for Postgres {
 
                 fn accepts(ty: &#types::Type) -> bool {
                     match ty.kind() {
-                        #types::Kind::Array(member) => <T as ToSql>::accepts(member),
+                        #types::Kind::Array(member) => T::accepts(member),
                         _ => false,
                     }
                 }
@@ -336,7 +330,12 @@ impl DbCrate for Postgres {
         }
     }
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
-        let query_ast = super::QueryAst::new(query, crate::db_crates::DataBaseKind::Postgres);
+        let query_ast = super::QueryAst::new(
+            query,
+            crate::db_crates::DataBaseKind::Postgres,
+            quote::quote! {dyn ToSql + Sync},
+        )
+        .with_array_wrapper(quote::format_ident!("SqlcArray"));
 
         let client_ident = quote::format_ident!("client");
         let client_typ = self.generic_client_type(None);
