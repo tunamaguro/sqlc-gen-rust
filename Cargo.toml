@@ -68,5 +68,5 @@ chrono = { version = "0.4.44" }
 uuid = { version = "1.23" }
 serde_json = { version = "1.0" }
 
-test-context = "0.4.1"
+test-context = "0.5.8"
 test-utils = { path = "./examples/test-utils" }
