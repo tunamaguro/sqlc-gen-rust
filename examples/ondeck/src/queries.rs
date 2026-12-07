@@ -3,6 +3,21 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use tokio_postgres::types::ToSql;
+mod __sqlc_gen_rust_sealed {
+    pub trait Sealed<T: ?Sized> {}
+    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+}
+/// Element type accepted by array parameters.
+///
+/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
+/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+///
+/// This trait is sealed and cannot be implemented outside of this module.
+pub trait ArrayElem<T: ?Sized>:
+    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + ToSql + Sync
+{
+}
+impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + ToSql + Sync {}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "status")]
 pub enum Status {
@@ -598,14 +613,14 @@ impl CreateVenueRow {
         })
     }
 }
-pub struct CreateVenue<'a> {
+pub struct CreateVenue<'a, StatusesElem = Status, TagsElem = String> {
     slug: &'a str,
     name: &'a str,
     city: &'a str,
     spotify_playlist: &'a str,
     status: Status,
-    statuses: Option<&'a [Status]>,
-    tags: Option<&'a [String]>,
+    statuses: Option<&'a [StatusesElem]>,
+    tags: Option<&'a [TagsElem]>,
 }
 impl<'a> CreateVenue<'a> {
     pub const QUERY: &'static str = r"INSERT INTO venue (
@@ -627,11 +642,17 @@ impl<'a> CreateVenue<'a> {
     $6,
     $7
 ) RETURNING id";
+}
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
+    CreateVenue<'a, StatusesElem, TagsElem>
+{
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        CreateVenue::QUERY
     }
 }
-impl<'a> CreateVenue<'a> {
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
+    CreateVenue<'a, StatusesElem, TagsElem>
+{
     pub async fn query_one(
         &self,
         client: &impl tokio_postgres::GenericClient,
@@ -762,9 +783,9 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Statuses, Tags>
 impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
     CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, (), Tags)>
 {
-    pub fn statuses(
+    pub fn statuses<StatusesElem: ArrayElem<Status>>(
         self,
-        statuses: Option<&'a [Status]>,
+        statuses: Option<&'a [StatusesElem]>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -773,7 +794,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
             City,
             SpotifyPlaylist,
             Status,
-            Option<&'a [Status]>,
+            Option<&'a [StatusesElem]>,
             Tags,
         ),
     > {
@@ -788,9 +809,9 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
 impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
     CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, Statuses, ())>
 {
-    pub fn tags(
+    pub fn tags<TagsElem: ArrayElem<str>>(
         self,
-        tags: Option<&'a [String]>,
+        tags: Option<&'a [TagsElem]>,
     ) -> CreateVenueBuilder<
         'a,
         (
@@ -800,7 +821,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
             SpotifyPlaylist,
             Status,
             Statuses,
-            Option<&'a [String]>,
+            Option<&'a [TagsElem]>,
         ),
     > {
         let (slug, name, city, spotify_playlist, status, statuses, ()) = self.fields;
@@ -811,7 +832,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
         }
     }
 }
-impl<'a>
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
     CreateVenueBuilder<
         'a,
         (
@@ -820,12 +841,12 @@ impl<'a>
             &'a str,
             &'a str,
             Status,
-            Option<&'a [Status]>,
-            Option<&'a [String]>,
+            Option<&'a [StatusesElem]>,
+            Option<&'a [TagsElem]>,
         ),
     >
 {
-    pub fn build(self) -> CreateVenue<'a> {
+    pub fn build(self) -> CreateVenue<'a, StatusesElem, TagsElem> {
         let (slug, name, city, spotify_playlist, status, statuses, tags) = self.fields;
         CreateVenue {
             slug,

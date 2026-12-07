@@ -65,6 +65,33 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
+mod __sqlc_gen_rust_sealed {
+    pub trait Sealed<T: ?Sized> {}
+    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+}
+/// Element type accepted by array parameters.
+///
+/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
+/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+///
+/// This trait is sealed and cannot be implemented outside of this module.
+pub trait ArrayElem<T: ?Sized>:
+    __sqlc_gen_rust_sealed::Sealed<T>
+    + core::borrow::Borrow<T>
+    + for<'q> sqlx::Encode<'q, sqlx::Postgres>
+    + sqlx::Type<sqlx::Postgres>
+    + sqlx::postgres::PgHasArrayType
+    + Sync
+{
+}
+impl<T: ?Sized, U> ArrayElem<T> for U where
+    U: core::borrow::Borrow<T>
+        + for<'q> sqlx::Encode<'q, sqlx::Postgres>
+        + sqlx::Type<sqlx::Postgres>
+        + sqlx::postgres::PgHasArrayType
+        + Sync
+{
+}
 #[derive(Debug, Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "mood")]
 pub enum Mood {
@@ -312,9 +339,9 @@ impl<'a> GetMappingBuilder<'a, ()> {
         GetMapping {}
     }
 }
-pub struct InsertMapping<'a> {
+pub struct InsertMapping<'a, BoolArrayValElem = bool> {
     bool_val: bool,
-    bool_array_val: &'a [bool],
+    bool_array_val: &'a [BoolArrayValElem],
     char_val: i8,
     smallint_val: i16,
     int_val: i32,
@@ -424,16 +451,18 @@ impl<'a> InsertMapping<'a> {
     $34,
     $35
 )";
+}
+impl<'a, BoolArrayValElem: ArrayElem<bool>> InsertMapping<'a, BoolArrayValElem> {
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        InsertMapping::QUERY
     }
 }
-impl<'a> InsertMapping<'a> {
+impl<'a, BoolArrayValElem: ArrayElem<bool>> InsertMapping<'a, BoolArrayValElem> {
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
     {
-        let q = sqlx::query(Self::QUERY);
+        let q = sqlx::query(InsertMapping::QUERY);
         let q = q.bind(self.bool_val);
         let q = q.bind(self.bool_array_val);
         let q = q.bind(self.char_val);
@@ -886,14 +915,14 @@ impl<
         ),
     >
 {
-    pub fn bool_array_val(
+    pub fn bool_array_val<BoolArrayValElem: ArrayElem<bool>>(
         self,
-        bool_array_val: &'a [bool],
+        bool_array_val: &'a [BoolArrayValElem],
     ) -> InsertMappingBuilder<
         'a,
         (
             BoolVal,
-            &'a [bool],
+            &'a [BoolArrayValElem],
             CharVal,
             SmallintVal,
             IntVal,
@@ -7642,12 +7671,12 @@ impl<
         }
     }
 }
-impl<'a>
+impl<'a, BoolArrayValElem: ArrayElem<bool>>
     InsertMappingBuilder<
         'a,
         (
             bool,
-            &'a [bool],
+            &'a [BoolArrayValElem],
             i8,
             i16,
             i32,
@@ -7684,7 +7713,7 @@ impl<'a>
         ),
     >
 {
-    pub fn build(self) -> InsertMapping<'a> {
+    pub fn build(self) -> InsertMapping<'a, BoolArrayValElem> {
         let (
             bool_val,
             bool_array_val,

@@ -166,6 +166,10 @@ impl DbCrate for Rusqlite {
         }
     }
 
+    fn array_elem_bounds(&self) -> proc_macro2::TokenStream {
+        quote::quote! {rusqlite::ToSql}
+    }
+
     fn defined_enum(&self, _enum_type: &crate::query::DbEnum) -> proc_macro2::TokenStream {
         quote::quote! {
             compile_error!("sqlite do not support enum")
@@ -220,13 +224,7 @@ impl DbCrate for Rusqlite {
         };
 
         let fetch_tt = {
-            let struct_ident = &query_ast.ident;
-            let imp_ident = if query_ast.need_lifetime() {
-                let lifetime = &query_ast.lifetime;
-                quote::quote! {<#lifetime> #struct_ident<#lifetime>}
-            } else {
-                quote::quote! {#struct_ident}
-            };
+            let impl_header = query_ast.impl_header();
 
             let params: proc_macro2::TokenStream = if query_ast.need_expand_query() {
                 let param_it = query.fields.iter().map(|f| {
@@ -257,7 +255,7 @@ impl DbCrate for Rusqlite {
             };
 
             quote::quote! {
-                impl #imp_ident {
+                #impl_header {
                     #query_fns
 
                     pub fn prepare<'conn>(&self,client:&'conn impl RusqliteClient)->rusqlite::Result<rusqlite::Statement<'conn>>{

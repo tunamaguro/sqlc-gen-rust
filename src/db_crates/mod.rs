@@ -27,6 +27,14 @@ pub(super) trait DbCrate {
         proc_macro2::TokenStream::new()
     }
 
+    /// Database crate specific bounds required to bind an element of array parameters
+    fn array_elem_bounds(&self) -> proc_macro2::TokenStream;
+
+    /// Generate the sealed trait which constrains elements of array parameters
+    fn array_elem_trait(&self) -> proc_macro2::TokenStream {
+        array_elem_trait(self.array_elem_bounds())
+    }
+
     /// Generate enum
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream;
     /// Generate returning row and query fn
@@ -47,6 +55,14 @@ impl DbCrate for SupportedDbCrate {
             Self::Postgres(postgres) => postgres.init(),
             Self::Sqlx(sqlx) => sqlx.init(),
             Self::Rusqlite(rusqlite) => rusqlite.init(),
+        }
+    }
+
+    fn array_elem_bounds(&self) -> proc_macro2::TokenStream {
+        match self {
+            Self::Postgres(postgres) => postgres.array_elem_bounds(),
+            Self::Sqlx(sqlx) => sqlx.array_elem_bounds(),
+            Self::Rusqlite(rusqlite) => rusqlite.array_elem_bounds(),
         }
     }
 
@@ -93,6 +109,39 @@ fn make_return_row(row: &query::ReturningRows) -> proc_macro2::TokenStream {
     }
 }
 
+/// Name of the sealed trait which constrains elements of array parameters
+fn array_elem_trait_ident() -> syn::Ident {
+    quote::format_ident!("ArrayElem")
+}
+
+/// Generate the sealed trait which constrains elements of array parameters.
+///
+/// `bounds` are the database crate specific bounds required to bind the element.
+fn array_elem_trait(bounds: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+    let trait_ident = array_elem_trait_ident();
+    let doc = [
+        " Element type accepted by array parameters.".to_string(),
+        String::new(),
+        format!(
+            " `{trait_ident}<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query."
+        ),
+        " For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`."
+            .to_string(),
+        String::new(),
+        " This trait is sealed and cannot be implemented outside of this module.".to_string(),
+    ];
+    quote::quote! {
+        mod __sqlc_gen_rust_sealed {
+            pub trait Sealed<T: ?Sized> {}
+            impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+        }
+
+        #(#[doc = #doc])*
+        pub trait #trait_ident<T: ?Sized>: __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + #bounds {}
+        impl<T: ?Sized, U> #trait_ident<T> for U where U: core::borrow::Borrow<T> + #bounds {}
+    }
+}
+
 enum DataBaseKind {
     Postgres,
     MySql,
@@ -126,12 +175,103 @@ impl<'a> QueryAst<'a> {
         self.fields().any(|f| f.typ.need_lifetime())
     }
 
+    /// Generic type parameter ident for the element of an array field
+    fn elem_generic(&self, field: &query::ColumnField) -> Option<syn::Ident> {
+        field
+            .typ
+            .is_array()
+            .then(|| crate::value_ident(&format!("{}_elem", field.name.unraw())))
+    }
+
+    fn has_array_field(&self) -> bool {
+        self.fields().any(|f| f.typ.is_array())
+    }
+
+    /// Field type of the query struct. Array elements are replaced with generic parameters.
+    fn field_type(&self, field: &query::ColumnField) -> proc_macro2::TokenStream {
+        let elem = self.elem_generic(field);
+        field.typ.to_param_tokens(&self.lifetime, elem.as_ref())
+    }
+
+    /// `Elem: ArrayElem<Borrowed>` bound for an array field
+    fn elem_bound(&self, field: &query::ColumnField) -> Option<proc_macro2::TokenStream> {
+        let elem = self.elem_generic(field)?;
+        let borrowed = field.typ.array_elem_borrowed()?;
+        let trait_ident = array_elem_trait_ident();
+        Some(quote::quote! {#elem: #trait_ident<#borrowed>})
+    }
+
+    /// Generics for struct declaration. e.g. `<'a, TagsElem = String>`
+    fn decl_generics(&self) -> proc_macro2::TokenStream {
+        if !self.need_lifetime() {
+            return quote::quote! {};
+        }
+        let lifetime = &self.lifetime;
+        let elems = self.fields().filter_map(|f| {
+            let elem = self.elem_generic(f)?;
+            let owned = f.typ.array_elem_owned()?;
+            Some(quote::quote! {#elem = #owned})
+        });
+        quote::quote! {<#lifetime #(,#elems)*>}
+    }
+
+    /// Generics for `impl`. e.g. `<'a, TagsElem: ArrayElem<str>>`
+    fn impl_generics(&self) -> proc_macro2::TokenStream {
+        if !self.need_lifetime() {
+            return quote::quote! {};
+        }
+        let lifetime = &self.lifetime;
+        let bounds = self.fields().filter_map(|f| self.elem_bound(f));
+        quote::quote! {<#lifetime #(,#bounds)*>}
+    }
+
+    /// Generics for type. e.g. `<'a, TagsElem>`
+    fn type_generics(&self) -> proc_macro2::TokenStream {
+        if !self.need_lifetime() {
+            return quote::quote! {};
+        }
+        let lifetime = &self.lifetime;
+        let elems = self.fields().filter_map(|f| self.elem_generic(f));
+        quote::quote! {<#lifetime #(,#elems)*>}
+    }
+
+    /// `impl<'a, TagsElem: ArrayElem<str>> Query<'a, TagsElem>`
+    fn impl_header(&self) -> proc_macro2::TokenStream {
+        let ident = &self.ident;
+        let impl_generics = self.impl_generics();
+        let type_generics = self.type_generics();
+        quote::quote! {impl #impl_generics #ident #type_generics}
+    }
+
+    /// `impl` header for items which do not take `self` such as `QUERY`.
+    /// When the query has array fields, these items are defined on the default element types
+    /// so that `Query::QUERY` can be used without type annotations.
+    fn static_impl_header(&self) -> proc_macro2::TokenStream {
+        let ident = &self.ident;
+        if self.need_lifetime() {
+            let lifetime = &self.lifetime;
+            quote::quote! {impl <#lifetime> #ident<#lifetime>}
+        } else {
+            quote::quote! {impl #ident}
+        }
+    }
+
+    /// Path to `QUERY` constant usable inside any `impl` of the query struct
+    fn query_const(&self) -> proc_macro2::TokenStream {
+        if self.has_array_field() {
+            let ident = &self.ident;
+            quote::quote! {#ident::QUERY}
+        } else {
+            quote::quote! {Self::QUERY}
+        }
+    }
+
     fn need_expand_query(&self) -> bool {
         if matches!(self.kind, DataBaseKind::Postgres) {
             return false;
         }
 
-        self.fields().any(|f| f.typ.is_array())
+        self.has_array_field()
     }
 
     fn make_builder_setter(&self) -> proc_macro2::TokenStream {
@@ -153,8 +293,11 @@ impl<'a> QueryAst<'a> {
 
         let typ_list = self
             .fields()
-            .map(|f| &f.typ)
-            .map(|typ| typ.to_param_tokens(lifetime))
+            .map(|f| self.field_type(f))
+            .collect::<Vec<_>>();
+        let elem_bounds = self
+            .fields()
+            .map(|f| self.elem_bound(f))
             .collect::<Vec<_>>();
 
         // implement `GetXXX::builder`
@@ -205,7 +348,13 @@ impl<'a> QueryAst<'a> {
                 .collect::<Vec<_>>();
 
             let mut result = quote::quote! {};
-            for (idx, (typ, name)) in typ_list.iter().zip(field_list.iter()).enumerate() {
+            for (idx, ((typ, name), elem_bound)) in typ_list
+                .iter()
+                .zip(field_list.iter())
+                .zip(elem_bounds.iter())
+                .enumerate()
+            {
+                let method_generics = elem_bound.as_ref().map(|bound| quote::quote! {<#bound>});
                 let (generics_head, rest) = typ_generics.split_at(idx);
                 let generics_tail = if rest.is_empty() { &[] } else { &rest[1..] };
 
@@ -214,7 +363,7 @@ impl<'a> QueryAst<'a> {
 
                 let tt = quote::quote! {
                     impl <#lifetime,#(#generics_head,)* #(#generics_tail,)*> #builder_ident<#lifetime,(#(#generics_head,)* (), #(#generics_tail,)*)>{
-                        pub fn #name(self, #name:#typ)->#builder_ident<#lifetime,(#(#generics_head,)* #typ, #(#generics_tail,)*)>{
+                        pub fn #name #method_generics(self, #name:#typ)->#builder_ident<#lifetime,(#(#generics_head,)* #typ, #(#generics_tail,)*)>{
                             let (#(#field_head,)* (), #(#field_tail,)*) = self.fields;
                             let _phantom = self._phantom;
 
@@ -254,15 +403,17 @@ impl<'a> QueryAst<'a> {
 
         let typ_list = self
             .fields()
-            .map(|f| &f.typ)
-            .map(|typ| typ.to_param_tokens(lifetime))
+            .map(|f| self.field_type(f))
             .collect::<Vec<_>>();
 
-        let build_struct = if self.need_lifetime() {
-            quote::quote! {#struct_ident<#lifetime>}
-        } else {
-            quote::quote! {#struct_ident}
+        let type_generics = self.type_generics();
+        let build_struct = quote::quote! {#struct_ident #type_generics};
+        // builder always has a lifetime parameter
+        let impl_generics = {
+            let bounds = self.fields().filter_map(|f| self.elem_bound(f));
+            quote::quote! {<#lifetime #(,#bounds)*>}
         };
+        let query_const = self.query_const();
 
         if self.need_expand_query() {
             let query_ident = quote::format_ident!("__query");
@@ -292,11 +443,11 @@ impl<'a> QueryAst<'a> {
                         });
 
             quote::quote! {
-                  impl <#lifetime> #builder_ident<#lifetime,(#(#typ_list,)*)>{
+                  impl #impl_generics #builder_ident<#lifetime,(#(#typ_list,)*)>{
                     pub fn build(self)->#build_struct{
                         let (#(#field_list,)*) = self.fields;
 
-                        let #query_ident = #struct_ident::QUERY;
+                        let #query_ident = #query_const;
                         #(#query_builder)*
 
                         #struct_ident{
@@ -308,7 +459,7 @@ impl<'a> QueryAst<'a> {
             }
         } else {
             quote::quote! {
-                  impl <#lifetime> #builder_ident<#lifetime,(#(#typ_list,)*)>{
+                  impl #impl_generics #builder_ident<#lifetime,(#(#typ_list,)*)>{
                     pub fn build(self)->#build_struct{
                         let (#(#field_list,)*) = self.fields;
                         #struct_ident{
@@ -335,7 +486,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
         let fields = self.fields().map(|f| {
             let name = &f.name;
-            let typ = f.typ.to_param_tokens(&self.lifetime);
+            let typ = self.field_type(f);
             quote::quote! {#name:#typ}
         });
         let ident = &self.ident;
@@ -356,35 +507,47 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
 
         let tt = match (self.need_lifetime(), !self.query.fields.is_empty()) {
             (true, _) => {
-                if self.need_expand_query() {
+                let decl_generics = self.decl_generics();
+                let expand_field = self
+                    .need_expand_query()
+                    .then(|| quote::quote! {__query: String});
+                let query_str_body = if self.need_expand_query() {
+                    quote::quote! {&self.__query}
+                } else {
+                    self.query_const()
+                };
+                let impl_tt = if self.has_array_field() {
+                    let static_impl = self.static_impl_header();
+                    let impl_header = self.impl_header();
                     quote::quote! {
-                        #(#doc_attr)*
-                        pub struct #ident<#lifetime>{
-                            #(#fields,)*
-                            __query: String
+                        #static_impl{
+                            pub const QUERY : &'static str = #query_str;
                         }
 
-                        impl <#lifetime> #ident<#lifetime>{
-                            pub const QUERY : &'static str = #query_str;
+                        #impl_header{
                             pub fn query_str(&self)->&str{
-                                &self.__query
+                                #query_str_body
                             }
                         }
                     }
                 } else {
                     quote::quote! {
-                        #(#doc_attr)*
-                        pub struct #ident<#lifetime>{
-                            #(#fields,)*
-                        }
-
                         impl <#lifetime> #ident<#lifetime>{
                             pub const QUERY : &'static str = #query_str;
                             pub fn query_str(&self)->&str{
-                                Self::QUERY
+                                #query_str_body
                             }
                         }
                     }
+                };
+                quote::quote! {
+                    #(#doc_attr)*
+                    pub struct #ident #decl_generics{
+                        #(#fields,)*
+                        #expand_field
+                    }
+
+                    #impl_tt
                 }
             }
             (false, true) => {

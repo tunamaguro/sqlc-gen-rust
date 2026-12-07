@@ -36,7 +36,7 @@ mod tests {
 
         // 0 ids → NULL branch
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&[])
+            .ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -76,8 +76,8 @@ mod tests {
 
         // both empty → NULL branch for both slices
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&[])
-            .backup_ids(&[])
+            .ids::<i64>(&[])
+            .backup_ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -88,7 +88,7 @@ mod tests {
         let ids = [1i64];
         let authors = queries::ListAuthorsByTwoIdLists::builder()
             .ids(&ids)
-            .backup_ids(&[])
+            .backup_ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -118,9 +118,9 @@ mod tests {
 
         // 0 ids → NULL branch
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&[])
+            .ids::<i64>(&[])
             .id(1)
-            .skip_ids(&[])
+            .skip_ids::<i64>(&[])
             .name("X")
             .build()
             .query_many(pool)
@@ -158,5 +158,26 @@ mod tests {
         assert_eq!(authors.len(), 1);
         assert_eq!(authors[0].id, 3);
         assert_eq!(authors[0].name, "Charlie");
+    }
+
+    #[test_context(SqlxMysqlContext)]
+    #[tokio::test]
+    async fn test_list_authors_by_borrowed_ids(ctx: &mut SqlxMysqlContext) {
+        let pool = &ctx.pool;
+        migrate_db(pool).await;
+        seed_authors(pool).await;
+
+        // elements can be passed by reference without collecting into `Vec<i64>`
+        let targets = [(1i64, "Alice"), (3i64, "Charlie")];
+        let ids = targets.iter().map(|(id, _)| id).collect::<Vec<&i64>>();
+        let authors = queries::ListAuthorsByIDs::builder()
+            .ids(&ids)
+            .build()
+            .query_many(pool)
+            .await
+            .unwrap();
+        assert_eq!(authors.len(), 2);
+        assert_eq!(authors[0].id, 1);
+        assert_eq!(authors[1].id, 3);
     }
 }

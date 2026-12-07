@@ -2,6 +2,21 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.14
 
+mod __sqlc_gen_rust_sealed {
+    pub trait Sealed<T: ?Sized> {}
+    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+}
+/// Element type accepted by array parameters.
+///
+/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
+/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+///
+/// This trait is sealed and cannot be implemented outside of this module.
+pub trait ArrayElem<T: ?Sized>:
+    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + Sync
+{
+}
+impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + Sync {}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -20,8 +35,8 @@ where
         })
     }
 }
-pub struct ListAuthorsByIDs<'a> {
-    ids: &'a [i64],
+pub struct ListAuthorsByIDs<'a, IdsElem = i64> {
+    ids: &'a [IdsElem],
     __query: String,
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -29,17 +44,21 @@ impl<'a> ListAuthorsByIDs<'a> {
 FROM authors
 WHERE id IN (/*SLICE:ids*/?)
 ORDER BY id";
+}
+impl<'a, IdsElem: ArrayElem<i64>> ListAuthorsByIDs<'a, IdsElem> {
     pub fn query_str(&self) -> &str {
         &self.__query
     }
 }
-impl<'a> ListAuthorsByIDs<'a> {
+impl<'a, IdsElem: ArrayElem<i64>> ListAuthorsByIDs<'a, IdsElem> {
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.persistent(false);
         q
     }
@@ -52,7 +71,9 @@ impl<'a> ListAuthorsByIDs<'a> {
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.persistent(false);
         q
     }
@@ -79,7 +100,10 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids<IdsElem: ArrayElem<i64>>(
+        self,
+        ids: &'a [IdsElem],
+    ) -> ListAuthorsByIDsBuilder<'a, (&'a [IdsElem],)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -88,8 +112,8 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
-    pub fn build(self) -> ListAuthorsByIDs<'a> {
+impl<'a, IdsElem: ArrayElem<i64>> ListAuthorsByIDsBuilder<'a, (&'a [IdsElem],)> {
+    pub fn build(self) -> ListAuthorsByIDs<'a, IdsElem> {
         let (ids,) = self.fields;
         let __query = ListAuthorsByIDs::QUERY;
         let __query = match ids.len() {
@@ -126,9 +150,9 @@ where
         })
     }
 }
-pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a [i64],
-    backup_ids: &'a [i64],
+pub struct ListAuthorsByTwoIdLists<'a, IdsElem = i64, BackupIdsElem = i64> {
+    ids: &'a [IdsElem],
+    backup_ids: &'a [BackupIdsElem],
     __query: String,
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
@@ -137,18 +161,28 @@ FROM authors
 WHERE id IN (/*SLICE:ids*/?)
    OR id IN (/*SLICE:backup_ids*/?)
 ORDER BY id";
+}
+impl<'a, IdsElem: ArrayElem<i64>, BackupIdsElem: ArrayElem<i64>>
+    ListAuthorsByTwoIdLists<'a, IdsElem, BackupIdsElem>
+{
     pub fn query_str(&self) -> &str {
         &self.__query
     }
 }
-impl<'a> ListAuthorsByTwoIdLists<'a> {
+impl<'a, IdsElem: ArrayElem<i64>, BackupIdsElem: ArrayElem<i64>>
+    ListAuthorsByTwoIdLists<'a, IdsElem, BackupIdsElem>
+{
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
-        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
+        let q = self.backup_ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.persistent(false);
         q
     }
@@ -161,8 +195,12 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
-        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
+        let q = self.backup_ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.persistent(false);
         q
     }
@@ -189,7 +227,10 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], BackupIds)> {
+    pub fn ids<IdsElem: ArrayElem<i64>>(
+        self,
+        ids: &'a [IdsElem],
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [IdsElem], BackupIds)> {
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -199,10 +240,10 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
     }
 }
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
-    pub fn backup_ids(
+    pub fn backup_ids<BackupIdsElem: ArrayElem<i64>>(
         self,
-        backup_ids: &'a [i64],
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [i64])> {
+        backup_ids: &'a [BackupIdsElem],
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [BackupIdsElem])> {
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -211,8 +252,10 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
-    pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
+impl<'a, IdsElem: ArrayElem<i64>, BackupIdsElem: ArrayElem<i64>>
+    ListAuthorsByTwoIdListsBuilder<'a, (&'a [IdsElem], &'a [BackupIdsElem])>
+{
+    pub fn build(self) -> ListAuthorsByTwoIdLists<'a, IdsElem, BackupIdsElem> {
         let (ids, backup_ids) = self.fields;
         let __query = ListAuthorsByTwoIdLists::QUERY;
         let __query = match ids.len() {
@@ -260,10 +303,10 @@ where
         })
     }
 }
-pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a [i64],
+pub struct ListAuthorsByIDsMixed<'a, IdsElem = i64, SkipIdsElem = i64> {
+    ids: &'a [IdsElem],
     id: i64,
-    skip_ids: &'a [i64],
+    skip_ids: &'a [SkipIdsElem],
     name: &'a str,
     __query: String,
 }
@@ -275,19 +318,29 @@ WHERE id IN (/*SLICE:ids*/?)
   AND id NOT IN (/*SLICE:skip_ids*/?)
   AND name <> ?
 ORDER BY id";
+}
+impl<'a, IdsElem: ArrayElem<i64>, SkipIdsElem: ArrayElem<i64>>
+    ListAuthorsByIDsMixed<'a, IdsElem, SkipIdsElem>
+{
     pub fn query_str(&self) -> &str {
         &self.__query
     }
 }
-impl<'a> ListAuthorsByIDsMixed<'a> {
+impl<'a, IdsElem: ArrayElem<i64>, SkipIdsElem: ArrayElem<i64>>
+    ListAuthorsByIDsMixed<'a, IdsElem, SkipIdsElem>
+{
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.skip_ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -301,9 +354,13 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.skip_ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -331,10 +388,10 @@ pub struct ListAuthorsByIDsMixedBuilder<'a, Fields = ((), (), (), ())> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a, Id, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, ((), Id, SkipIds, Name)> {
-    pub fn ids(
+    pub fn ids<IdsElem: ArrayElem<i64>>(
         self,
-        ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], Id, SkipIds, Name)> {
+        ids: &'a [IdsElem],
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [IdsElem], Id, SkipIds, Name)> {
         let ((), id, skip_ids, name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -354,10 +411,10 @@ impl<'a, Ids, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, (), SkipIds,
     }
 }
 impl<'a, Ids, Id, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, (), Name)> {
-    pub fn skip_ids(
+    pub fn skip_ids<SkipIdsElem: ArrayElem<i64>>(
         self,
-        skip_ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a [i64], Name)> {
+        skip_ids: &'a [SkipIdsElem],
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a [SkipIdsElem], Name)> {
         let (ids, id, (), name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -379,8 +436,10 @@ impl<'a, Ids, Id, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, SkipIds, (
         }
     }
 }
-impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> {
-    pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
+impl<'a, IdsElem: ArrayElem<i64>, SkipIdsElem: ArrayElem<i64>>
+    ListAuthorsByIDsMixedBuilder<'a, (&'a [IdsElem], i64, &'a [SkipIdsElem], &'a str)>
+{
+    pub fn build(self) -> ListAuthorsByIDsMixed<'a, IdsElem, SkipIdsElem> {
         let (ids, id, skip_ids, name) = self.fields;
         let __query = ListAuthorsByIDsMixed::QUERY;
         let __query = match ids.len() {
@@ -412,24 +471,28 @@ impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> 
         }
     }
 }
-pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a [i64],
+pub struct DeleteAuthorsByIDs<'a, IdsElem = i64> {
+    ids: &'a [IdsElem],
     __query: String,
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub const QUERY: &'static str = r"DELETE FROM authors
 WHERE id IN (/*SLICE:ids*/?)";
+}
+impl<'a, IdsElem: ArrayElem<i64>> DeleteAuthorsByIDs<'a, IdsElem> {
     pub fn query_str(&self) -> &str {
         &self.__query
     }
 }
-impl<'a> DeleteAuthorsByIDs<'a> {
+impl<'a, IdsElem: ArrayElem<i64>> DeleteAuthorsByIDs<'a, IdsElem> {
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.ids.iter().fold(q, |q, item| {
+            q.bind(core::borrow::Borrow::<i64>::borrow(item))
+        });
         let q = q.persistent(false);
         q
     }
@@ -456,7 +519,10 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids<IdsElem: ArrayElem<i64>>(
+        self,
+        ids: &'a [IdsElem],
+    ) -> DeleteAuthorsByIDsBuilder<'a, (&'a [IdsElem],)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -465,8 +531,8 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
-    pub fn build(self) -> DeleteAuthorsByIDs<'a> {
+impl<'a, IdsElem: ArrayElem<i64>> DeleteAuthorsByIDsBuilder<'a, (&'a [IdsElem],)> {
+    pub fn build(self) -> DeleteAuthorsByIDs<'a, IdsElem> {
         let (ids,) = self.fields;
         let __query = DeleteAuthorsByIDs::QUERY;
         let __query = match ids.len() {

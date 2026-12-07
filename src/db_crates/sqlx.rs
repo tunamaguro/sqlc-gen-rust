@@ -468,9 +468,9 @@ impl Sqlx {
                 .map(|f| {
                     let name = &f.name;
 
-                    if f.typ.is_array() {
+                    if let Some(elem) = f.typ.array_elem_borrowed() {
                         quote::quote! {
-                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(item));
+                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(core::borrow::Borrow::<#elem>::borrow(item)));
                         }
                     } else {
                         quote::quote! {
@@ -538,6 +538,19 @@ impl DbCrate for Sqlx {
         }
     }
 
+    fn array_elem_bounds(&self) -> proc_macro2::TokenStream {
+        match self {
+            Sqlx::Postgres => quote::quote! {
+                for<'q> sqlx::Encode<'q, sqlx::Postgres>
+                    + sqlx::Type<sqlx::Postgres>
+                    + sqlx::postgres::PgHasArrayType
+                    + Sync
+            },
+            // each element is bound after `Borrow::borrow`
+            Sqlx::MySql | Sqlx::Sqlite => quote::quote! {Sync},
+        }
+    }
+
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
         let fields = enum_type.values.iter().map(|field| {
             let ident = value_ident(field);
@@ -562,8 +575,8 @@ impl DbCrate for Sqlx {
 
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
         let query_ast = super::QueryAst::new(query, (*self).into());
-        let struct_ident = &query_ast.ident;
 
+        let mut copy_in_tt = None;
         let query_fns = {
             let database_ident = self.database_ident();
             let row_ident = row.struct_ident();
@@ -576,7 +589,7 @@ impl DbCrate for Sqlx {
             let query_str = if query_ast.need_expand_query() {
                 quote::quote! {sqlx::AssertSqlSafe(self.__query)}
             } else {
-                quote::quote! {Self::QUERY}
+                query_ast.query_const()
             };
 
             let query_bind = self.query_bind(query, quote::format_ident!("q"));
@@ -674,22 +687,39 @@ impl DbCrate for Sqlx {
                     let sink_error = CopyDataSink::box_error();
                     let constraint = CopyDataSink::generic_constraint();
 
-                    quote::quote! {
+                    let static_impl = query_ast.static_impl_header();
+                    let query_const = query_ast.query_const();
+                    let copy_in_fns = quote::quote! {
                         pub async fn copy_in<PgCopy>(
                             conn: &PgCopy,
                         ) -> Result<CopyDataSink<sqlx::pool::PoolConnection<#database_ident>>, sqlx::Error>
                         where
                             PgCopy: sqlx::postgres::PgPoolCopyExt,
                         {
-                            let copy_in = conn.copy_in_raw(Self::QUERY).await?;
+                            let copy_in = conn.copy_in_raw(#query_const).await?;
                             Ok(CopyDataSink::new(copy_in))
                         }
                         pub async fn copy_in_tx(
                             conn: &mut sqlx::postgres::PgConnection,
                         ) -> Result<CopyDataSink<&mut sqlx::postgres::PgConnection>, sqlx::Error> {
-                            let copy_in = conn.copy_in_raw(Self::QUERY).await?;
+                            let copy_in = conn.copy_in_raw(#query_const).await?;
                             Ok(CopyDataSink::new(copy_in))
                         }
+                    };
+                    // associated functions are defined on the default element types,
+                    // so that they can be called without type annotations
+                    let copy_in_fns = if query_ast.has_array_field() {
+                        copy_in_tt = Some(quote::quote! {
+                            #static_impl {
+                                #copy_in_fns
+                            }
+                        });
+                        None
+                    } else {
+                        Some(copy_in_fns)
+                    };
+                    quote::quote! {
+                        #copy_in_fns
 
                         pub async fn write<C: #constraint>(&self, sink: &mut #sink_ident<C>) -> Result<(), #sink_error> {
                             sink.insert_row();
@@ -711,14 +741,9 @@ impl DbCrate for Sqlx {
             }
         };
         let fetch_tt = {
-            let ast_lifetime = &query_ast.lifetime;
-            let imp_ident = if query_ast.need_lifetime() {
-                quote::quote! {<#ast_lifetime> #struct_ident<#ast_lifetime>}
-            } else {
-                quote::quote! {#struct_ident}
-            };
+            let impl_header = query_ast.impl_header();
             quote::quote! {
-                impl #imp_ident {
+                #impl_header {
                     #query_fns
                 }
             }
@@ -732,6 +757,7 @@ impl DbCrate for Sqlx {
         quote::quote! {
             #returning_row
             #query_ast
+            #copy_in_tt
             #fetch_tt
             #builder_tt
         }

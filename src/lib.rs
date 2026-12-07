@@ -416,8 +416,14 @@ pub fn try_main() -> Result<(), Error> {
     let queries_tt = quote::quote! {#(#queries_ts)*};
 
     let init_tt = config.db_crate.init();
+    let array_elem_tt = queries
+        .iter()
+        .flat_map(|q| q.fields.iter())
+        .any(|f| f.typ.is_array())
+        .then(|| config.db_crate.array_elem_trait());
     let tt = quote::quote! {
         #init_tt
+        #array_elem_tt
         #enums_tt
         #queries_tt
     };

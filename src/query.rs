@@ -254,21 +254,47 @@ impl RsColType {
         is_slice || copy_expensive
     }
 
-    /// Convert to tokens for function parameter struct
-    pub(crate) fn to_param_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
-        let wrapped_type = match self.dim {
-            0 => {
+    /// Owned element type of an array parameter. e.g. `String` for `text[]`, `Vec<i32>` for `int[][]`
+    ///
+    /// Returns `None` when this column is not an array.
+    pub(crate) fn array_elem_owned(&self) -> Option<proc_macro2::TokenStream> {
+        if self.dim == 0 {
+            return None;
+        }
+        let mut base_type = self.rs_type.owned();
+        for _ in 1..self.dim {
+            base_type = quote::quote! {Vec<#base_type>}
+        }
+        Some(base_type)
+    }
+
+    /// Borrowed element type of an array parameter that every accepted element must `Borrow`.
+    /// e.g. `str` for `text[]`, `Vec<i32>` for `int[][]`
+    ///
+    /// Returns `None` when this column is not an array.
+    pub(crate) fn array_elem_borrowed(&self) -> Option<proc_macro2::TokenStream> {
+        match self.dim {
+            0 => None,
+            1 => Some(self.rs_type.slice()),
+            _ => self.array_elem_owned(),
+        }
+    }
+
+    /// Convert to tokens for function parameter struct.
+    ///
+    /// If `elem` is given and this column is an array, the element type is replaced with `elem`.
+    pub(crate) fn to_param_tokens(
+        &self,
+        life_time: &syn::Lifetime,
+        elem: Option<&syn::Ident>,
+    ) -> proc_macro2::TokenStream {
+        let wrapped_type = match (self.array_elem_owned(), elem) {
+            (None, _) => {
                 let slice_type = self.rs_type.slice();
                 quote::quote! {#slice_type}
             }
-            _ => {
-                let mut base_type = self.rs_type.owned();
-                for _ in 1..self.dim {
-                    base_type = quote::quote! {Vec<#base_type>}
-                }
-
-                quote::quote! {[#base_type]}
-            }
+            (Some(_), Some(elem)) => quote::quote! {[#elem]},
+            (Some(base_type), None) => quote::quote! {[#base_type]},
         };
 
         match (self.need_lifetime(), self.optional) {

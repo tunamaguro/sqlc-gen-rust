@@ -3,6 +3,21 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use postgres::types::ToSql;
+mod __sqlc_gen_rust_sealed {
+    pub trait Sealed<T: ?Sized> {}
+    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+}
+/// Element type accepted by array parameters.
+///
+/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
+/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+///
+/// This trait is sealed and cannot be implemented outside of this module.
+pub trait ArrayElem<T: ?Sized>:
+    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + ToSql + Sync
+{
+}
+impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + ToSql + Sync {}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "order_status")]
 pub enum OrderStatus {
@@ -796,11 +811,11 @@ impl SearchProductsRow {
         })
     }
 }
-pub struct SearchProducts<'a> {
+pub struct SearchProducts<'a, CategoryIdsElem = i32> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a [i32],
+    category_ids: &'a [CategoryIdsElem],
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -823,11 +838,13 @@ ORDER BY
     p.created_at DESC
 LIMIT $1
 OFFSET $2";
+}
+impl<'a, CategoryIdsElem: ArrayElem<i32>> SearchProducts<'a, CategoryIdsElem> {
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        SearchProducts::QUERY
     }
 }
-impl<'a> SearchProducts<'a> {
+impl<'a, CategoryIdsElem: ArrayElem<i32>> SearchProducts<'a, CategoryIdsElem> {
     pub fn query_iter<'row_iter>(
         &self,
         client: &'row_iter mut impl postgres::GenericClient,
@@ -932,10 +949,20 @@ impl<'a, Limit, Offset, CategoryIds, MinPrice, MaxPrice>
 impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
     SearchProductsBuilder<'a, (Limit, Offset, Name, (), MinPrice, MaxPrice)>
 {
-    pub fn category_ids(
+    pub fn category_ids<CategoryIdsElem: ArrayElem<i32>>(
         self,
-        category_ids: &'a [i32],
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, &'a [i32], MinPrice, MaxPrice)> {
+        category_ids: &'a [CategoryIdsElem],
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            Limit,
+            Offset,
+            Name,
+            &'a [CategoryIdsElem],
+            MinPrice,
+            MaxPrice,
+        ),
+    > {
         let (limit, offset, name, (), min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -974,20 +1001,20 @@ impl<'a, Limit, Offset, Name, CategoryIds, MinPrice>
         }
     }
 }
-impl<'a>
+impl<'a, CategoryIdsElem: ArrayElem<i32>>
     SearchProductsBuilder<
         'a,
         (
             i32,
             i32,
             Option<&'a str>,
-            &'a [i32],
+            &'a [CategoryIdsElem],
             Option<i32>,
             Option<i32>,
         ),
     >
 {
-    pub fn build(self) -> SearchProducts<'a> {
+    pub fn build(self) -> SearchProducts<'a, CategoryIdsElem> {
         let (limit, offset, name, category_ids, min_price, max_price) = self.fields;
         SearchProducts {
             limit,
