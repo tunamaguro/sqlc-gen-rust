@@ -416,11 +416,25 @@ pub fn try_main() -> Result<(), Error> {
     let queries_tt = quote::quote! {#(#queries_ts)*};
 
     let init_tt = config.db_crate.init();
-    let array_elem_tt = queries
-        .iter()
-        .flat_map(|q| q.fields.iter())
-        .any(|f| f.typ.is_array())
-        .then(|| config.db_crate.array_elem_trait());
+    let array_elem_tt = {
+        let array_fields = queries
+            .iter()
+            .flat_map(|q| q.fields.iter())
+            .filter(|f| f.typ.is_array())
+            .collect::<Vec<_>>();
+        // (owned, slice) pairs of array elements. `&slice` is also accepted as an element of `owned`.
+        let mut slice_pairs = std::collections::BTreeMap::new();
+        for f in &array_fields {
+            if let (Some(owned), Some(slice)) = (f.typ.array_elem_owned(), f.typ.array_elem_slice())
+            {
+                slice_pairs
+                    .entry((owned.to_string(), slice.to_string()))
+                    .or_insert((owned, slice));
+            }
+        }
+        let slice_pairs = slice_pairs.into_values().collect::<Vec<_>>();
+        (!array_fields.is_empty()).then(|| config.db_crate.array_elem_trait(&slice_pairs))
+    };
     let tt = quote::quote! {
         #init_tt
         #array_elem_tt

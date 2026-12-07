@@ -16,20 +16,19 @@ impl RusqliteClient for rusqlite::Transaction<'_> {
     }
 }
 mod __sqlc_gen_rust_sealed {
-    pub trait Sealed<T: ?Sized> {}
-    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+    pub trait Sealed<T> {}
+    impl<T> Sealed<T> for T {}
+    impl<'a, T> Sealed<T> for &'a T {}
 }
-/// Element type accepted by array parameters.
+/// Element type accepted by array parameters whose element type is `T`.
 ///
-/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
-/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+/// `T` itself and `&T` are always accepted.
+/// If `T` has a slice type in the type mapping, a reference to it is also accepted.
+/// For example, `&[String]`, `&[&String]` and `&[&str]` can be passed for `text[]`.
 ///
 /// This trait is sealed and cannot be implemented outside of this module.
-pub trait ArrayElem<T: ?Sized>:
-    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + rusqlite::ToSql
-{
-}
-impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + rusqlite::ToSql {}
+pub trait ArrayElem<T>: __sqlc_gen_rust_sealed::Sealed<T> + rusqlite::ToSql {}
+impl<T, U> ArrayElem<T> for U where U: __sqlc_gen_rust_sealed::Sealed<T> + rusqlite::ToSql {}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,

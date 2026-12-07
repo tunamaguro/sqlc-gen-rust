@@ -468,9 +468,9 @@ impl Sqlx {
                 .map(|f| {
                     let name = &f.name;
 
-                    if let Some(elem) = f.typ.array_elem_borrowed() {
+                    if f.typ.is_array() {
                         quote::quote! {
-                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(core::borrow::Borrow::<#elem>::borrow(item)));
+                            let #query_ident =  self.#name.iter().fold(#query_ident, |q, item| q.bind(item));
                         }
                     } else {
                         quote::quote! {
@@ -546,8 +546,12 @@ impl DbCrate for Sqlx {
                     + sqlx::postgres::PgHasArrayType
                     + Sync
             },
-            // each element is bound after `Borrow::borrow`
-            Sqlx::MySql | Sqlx::Sqlite => quote::quote! {Sync},
+            Sqlx::MySql => quote::quote! {
+                for<'q> sqlx::Encode<'q, sqlx::MySql> + sqlx::Type<sqlx::MySql> + Sync
+            },
+            Sqlx::Sqlite => quote::quote! {
+                for<'q> sqlx::Encode<'q, sqlx::Sqlite> + sqlx::Type<sqlx::Sqlite> + Sync
+            },
         }
     }
 

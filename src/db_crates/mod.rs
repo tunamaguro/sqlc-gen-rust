@@ -31,8 +31,13 @@ pub(super) trait DbCrate {
     fn array_elem_bounds(&self) -> proc_macro2::TokenStream;
 
     /// Generate the sealed trait which constrains elements of array parameters
-    fn array_elem_trait(&self) -> proc_macro2::TokenStream {
-        array_elem_trait(self.array_elem_bounds())
+    ///
+    /// `slice_pairs` are `(owned, slice)` pairs of array elements, `&slice` is also accepted for `owned`
+    fn array_elem_trait(
+        &self,
+        slice_pairs: &[(proc_macro2::TokenStream, proc_macro2::TokenStream)],
+    ) -> proc_macro2::TokenStream {
+        array_elem_trait(self.array_elem_bounds(), slice_pairs)
     }
 
     /// Generate enum
@@ -117,28 +122,42 @@ fn array_elem_trait_ident() -> syn::Ident {
 /// Generate the sealed trait which constrains elements of array parameters.
 ///
 /// `bounds` are the database crate specific bounds required to bind the element.
-fn array_elem_trait(bounds: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+/// `slice_pairs` are `(owned, slice)` pairs of array elements, `&slice` is also accepted for `owned`.
+///
+/// Which types are accepted for an element type `T` is decided only from the type mapping,
+/// because user specified types (e.g. overrides in `sqlc.yaml`) may not have relations such as `Borrow`.
+fn array_elem_trait(
+    bounds: proc_macro2::TokenStream,
+    slice_pairs: &[(proc_macro2::TokenStream, proc_macro2::TokenStream)],
+) -> proc_macro2::TokenStream {
     let trait_ident = array_elem_trait_ident();
     let doc = [
-        " Element type accepted by array parameters.".to_string(),
+        " Element type accepted by array parameters whose element type is `T`.".to_string(),
         String::new(),
-        format!(
-            " `{trait_ident}<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query."
-        ),
-        " For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`."
+        " `T` itself and `&T` are always accepted.".to_string(),
+        " If `T` has a slice type in the type mapping, a reference to it is also accepted."
+            .to_string(),
+        " For example, `&[String]`, `&[&String]` and `&[&str]` can be passed for `text[]`."
             .to_string(),
         String::new(),
         " This trait is sealed and cannot be implemented outside of this module.".to_string(),
     ];
+    let slice_impls = slice_pairs.iter().map(|(owned, slice)| {
+        quote::quote! {
+            impl<'a> Sealed<#owned> for &'a #slice {}
+        }
+    });
     quote::quote! {
         mod __sqlc_gen_rust_sealed {
-            pub trait Sealed<T: ?Sized> {}
-            impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+            pub trait Sealed<T> {}
+            impl<T> Sealed<T> for T {}
+            impl<'a, T> Sealed<T> for &'a T {}
+            #(#slice_impls)*
         }
 
         #(#[doc = #doc])*
-        pub trait #trait_ident<T: ?Sized>: __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + #bounds {}
-        impl<T: ?Sized, U> #trait_ident<T> for U where U: core::borrow::Borrow<T> + #bounds {}
+        pub trait #trait_ident<T>: __sqlc_gen_rust_sealed::Sealed<T> + #bounds {}
+        impl<T, U> #trait_ident<T> for U where U: __sqlc_gen_rust_sealed::Sealed<T> + #bounds {}
     }
 }
 
@@ -193,12 +212,12 @@ impl<'a> QueryAst<'a> {
         field.typ.to_param_tokens(&self.lifetime, elem.as_ref())
     }
 
-    /// `Elem: ArrayElem<Borrowed>` bound for an array field
+    /// `Elem: ArrayElem<Owned>` bound for an array field
     fn elem_bound(&self, field: &query::ColumnField) -> Option<proc_macro2::TokenStream> {
         let elem = self.elem_generic(field)?;
-        let borrowed = field.typ.array_elem_borrowed()?;
+        let owned = field.typ.array_elem_owned()?;
         let trait_ident = array_elem_trait_ident();
-        Some(quote::quote! {#elem: #trait_ident<#borrowed>})
+        Some(quote::quote! {#elem: #trait_ident<#owned>})
     }
 
     /// Generics for struct declaration. e.g. `<'a, TagsElem = String>`
@@ -215,7 +234,7 @@ impl<'a> QueryAst<'a> {
         quote::quote! {<#lifetime #(,#elems)*>}
     }
 
-    /// Generics for `impl`. e.g. `<'a, TagsElem: ArrayElem<str>>`
+    /// Generics for `impl`. e.g. `<'a, TagsElem: ArrayElem<String>>`
     fn impl_generics(&self) -> proc_macro2::TokenStream {
         if !self.need_lifetime() {
             return quote::quote! {};
@@ -235,7 +254,7 @@ impl<'a> QueryAst<'a> {
         quote::quote! {<#lifetime #(,#elems)*>}
     }
 
-    /// `impl<'a, TagsElem: ArrayElem<str>> Query<'a, TagsElem>`
+    /// `impl<'a, TagsElem: ArrayElem<String>> Query<'a, TagsElem>`
     fn impl_header(&self) -> proc_macro2::TokenStream {
         let ident = &self.ident;
         let impl_generics = self.impl_generics();

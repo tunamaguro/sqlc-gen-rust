@@ -165,11 +165,9 @@ mod tests {
             .await
             .unwrap();
 
-        // `std::borrow::Cow<str>` also works
-        let tags = [
-            std::borrow::Cow::Borrowed("jazz"),
-            std::borrow::Cow::Owned("blues".to_string()),
-        ];
+        // `&[&String]` also works
+        let owned_tags = ["jazz".to_string(), "blues".to_string()];
+        let tags = owned_tags.iter().collect::<Vec<&String>>();
         CreateVenue::builder()
             .slug("blue-note")
             .name("Blue Note")

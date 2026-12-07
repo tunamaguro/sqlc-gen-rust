@@ -4,20 +4,20 @@
 
 use tokio_postgres::types::ToSql;
 mod __sqlc_gen_rust_sealed {
-    pub trait Sealed<T: ?Sized> {}
-    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+    pub trait Sealed<T> {}
+    impl<T> Sealed<T> for T {}
+    impl<'a, T> Sealed<T> for &'a T {}
+    impl<'a> Sealed<String> for &'a str {}
 }
-/// Element type accepted by array parameters.
+/// Element type accepted by array parameters whose element type is `T`.
 ///
-/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
-/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+/// `T` itself and `&T` are always accepted.
+/// If `T` has a slice type in the type mapping, a reference to it is also accepted.
+/// For example, `&[String]`, `&[&String]` and `&[&str]` can be passed for `text[]`.
 ///
 /// This trait is sealed and cannot be implemented outside of this module.
-pub trait ArrayElem<T: ?Sized>:
-    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + ToSql + Sync
-{
-}
-impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + ToSql + Sync {}
+pub trait ArrayElem<T>: __sqlc_gen_rust_sealed::Sealed<T> + ToSql + Sync {}
+impl<T, U> ArrayElem<T> for U where U: __sqlc_gen_rust_sealed::Sealed<T> + ToSql + Sync {}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "status")]
 pub enum Status {
@@ -643,14 +643,14 @@ impl<'a> CreateVenue<'a> {
     $7
 ) RETURNING id";
 }
-impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<String>>
     CreateVenue<'a, StatusesElem, TagsElem>
 {
     pub fn query_str(&self) -> &str {
         CreateVenue::QUERY
     }
 }
-impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<String>>
     CreateVenue<'a, StatusesElem, TagsElem>
 {
     pub async fn query_one(
@@ -809,7 +809,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
 impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
     CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, Statuses, ())>
 {
-    pub fn tags<TagsElem: ArrayElem<str>>(
+    pub fn tags<TagsElem: ArrayElem<String>>(
         self,
         tags: Option<&'a [TagsElem]>,
     ) -> CreateVenueBuilder<
@@ -832,7 +832,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
         }
     }
 }
-impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<str>>
+impl<'a, StatusesElem: ArrayElem<Status>, TagsElem: ArrayElem<String>>
     CreateVenueBuilder<
         'a,
         (

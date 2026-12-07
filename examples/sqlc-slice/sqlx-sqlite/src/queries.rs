@@ -3,20 +3,31 @@
 //! sqlc-gen-rust version: v0.1.14
 
 mod __sqlc_gen_rust_sealed {
-    pub trait Sealed<T: ?Sized> {}
-    impl<T: ?Sized, U: core::borrow::Borrow<T>> Sealed<T> for U {}
+    pub trait Sealed<T> {}
+    impl<T> Sealed<T> for T {}
+    impl<'a, T> Sealed<T> for &'a T {}
 }
-/// Element type accepted by array parameters.
+/// Element type accepted by array parameters whose element type is `T`.
 ///
-/// `ArrayElem<T>` is implemented for every type which implements `Borrow<T>` and can be bound to a query.
-/// For example, `&[String]`, `&[&str]` and `&[std::borrow::Cow<str>]` can be passed for `text[]`.
+/// `T` itself and `&T` are always accepted.
+/// If `T` has a slice type in the type mapping, a reference to it is also accepted.
+/// For example, `&[String]`, `&[&String]` and `&[&str]` can be passed for `text[]`.
 ///
 /// This trait is sealed and cannot be implemented outside of this module.
-pub trait ArrayElem<T: ?Sized>:
-    __sqlc_gen_rust_sealed::Sealed<T> + core::borrow::Borrow<T> + Sync
+pub trait ArrayElem<T>:
+    __sqlc_gen_rust_sealed::Sealed<T>
+    + for<'q> sqlx::Encode<'q, sqlx::Sqlite>
+    + sqlx::Type<sqlx::Sqlite>
+    + Sync
 {
 }
-impl<T: ?Sized, U> ArrayElem<T> for U where U: core::borrow::Borrow<T> + Sync {}
+impl<T, U> ArrayElem<T> for U where
+    U: __sqlc_gen_rust_sealed::Sealed<T>
+        + for<'q> sqlx::Encode<'q, sqlx::Sqlite>
+        + sqlx::Type<sqlx::Sqlite>
+        + Sync
+{
+}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -56,9 +67,7 @@ impl<'a, IdsElem: ArrayElem<i64>> ListAuthorsByIDs<'a, IdsElem> {
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
     }
@@ -71,9 +80,7 @@ impl<'a, IdsElem: ArrayElem<i64>> ListAuthorsByIDs<'a, IdsElem> {
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
     }
@@ -177,12 +184,8 @@ impl<'a, IdsElem: ArrayElem<i64>, BackupIdsElem: ArrayElem<i64>>
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
-        let q = self.backup_ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
     }
@@ -195,12 +198,8 @@ impl<'a, IdsElem: ArrayElem<i64>, BackupIdsElem: ArrayElem<i64>>
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
-        let q = self.backup_ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
+        let q = self.backup_ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
     }
@@ -334,13 +333,9 @@ impl<'a, IdsElem: ArrayElem<i64>, SkipIdsElem: ArrayElem<i64>>
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -354,13 +349,9 @@ impl<'a, IdsElem: ArrayElem<i64>, SkipIdsElem: ArrayElem<i64>>
         <sqlx::Sqlite as sqlx::Database>::Arguments,
     > {
         let q = sqlx::query_as(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.id);
-        let q = self.skip_ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.skip_ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.bind(self.name);
         let q = q.persistent(false);
         q
@@ -490,9 +481,7 @@ impl<'a, IdsElem: ArrayElem<i64>> DeleteAuthorsByIDs<'a, IdsElem> {
     ) -> sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>
     {
         let q = sqlx::query(sqlx::AssertSqlSafe(self.__query));
-        let q = self.ids.iter().fold(q, |q, item| {
-            q.bind(core::borrow::Borrow::<i64>::borrow(item))
-        });
+        let q = self.ids.iter().fold(q, |q, item| q.bind(item));
         let q = q.persistent(false);
         q
     }

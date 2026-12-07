@@ -268,16 +268,17 @@ impl RsColType {
         Some(base_type)
     }
 
-    /// Borrowed element type of an array parameter that every accepted element must `Borrow`.
-    /// e.g. `str` for `text[]`, `Vec<i32>` for `int[][]`
+    /// Slice type of the element of a 1-dimensional array parameter, if it differs from the owned type.
+    /// e.g. `str` for `text[]` (owned type is `String`)
     ///
-    /// Returns `None` when this column is not an array.
-    pub(crate) fn array_elem_borrowed(&self) -> Option<proc_macro2::TokenStream> {
-        match self.dim {
-            0 => None,
-            1 => Some(self.rs_type.slice()),
-            _ => self.array_elem_owned(),
+    /// Returns `None` when this column is not a 1-dimensional array or has no distinct slice type.
+    pub(crate) fn array_elem_slice(&self) -> Option<proc_macro2::TokenStream> {
+        if self.dim != 1 {
+            return None;
         }
+        let slice = self.rs_type.slice.as_ref()?.to_token_stream();
+        let owned = self.rs_type.owned();
+        (slice.to_string() != owned.to_string()).then_some(slice)
     }
 
     /// Convert to tokens for function parameter struct.
