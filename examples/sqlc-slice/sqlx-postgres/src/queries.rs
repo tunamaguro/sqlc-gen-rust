@@ -65,6 +65,142 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
+/// A list of values bound to an array or `sqlc.slice` parameter.
+///
+/// `T` is the Rust type of an element and `B` is a borrowed form of it
+/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
+/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
+/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
+pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
+    /// Number of elements.
+    fn sqlc_len(&self) -> usize;
+    /// Element at `index`. `index` must be less than `sqlc_len()`.
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync);
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        N
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
+where
+    S: SqlcSlice<T, B> + ?Sized,
+{
+    fn sqlc_len(&self) -> usize {
+        (**self).sqlc_len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        (**self).sqlc_get(index)
+    }
+}
+/// An element of [`SqlcSlice`], bound as `T`.
+pub struct SqlcSliceElem<'a, T>(
+    &'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync),
+    std::marker::PhantomData<fn() -> T>,
+);
+impl<T> Clone for SqlcSliceElem<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for SqlcSliceElem<'_, T> {}
+impl<T: sqlx::Type<sqlx::Postgres>> sqlx::Type<sqlx::Postgres> for SqlcSliceElem<'_, T> {
+    fn type_info() -> <sqlx::Postgres as sqlx::Database>::TypeInfo {
+        T::type_info()
+    }
+    fn compatible(ty: &<sqlx::Postgres as sqlx::Database>::TypeInfo) -> bool {
+        T::compatible(ty)
+    }
+}
+impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcSliceElem<'_, T> {
+    fn encode_by_ref(
+        &self,
+        buf: &mut <sqlx::Postgres as sqlx::Database>::ArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        self.0.encode_by_ref(buf)
+    }
+    fn produces(&self) -> Option<<sqlx::Postgres as sqlx::Database>::TypeInfo> {
+        self.0.produces()
+    }
+    fn size_hint(&self) -> usize {
+        self.0.size_hint()
+    }
+}
+impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
+    /// Number of elements.
+    pub fn len(&self) -> usize {
+        self.sqlc_len()
+    }
+    /// Returns `true` if there are no elements.
+    pub fn is_empty(&self) -> bool {
+        self.sqlc_len() == 0
+    }
+    /// Iterate over the elements.
+    pub fn iter(&'s self) -> impl Iterator<Item = SqlcSliceElem<'s, T>> + Clone + 's {
+        (0..self.sqlc_len()).map(move |i| SqlcSliceElem(self.sqlc_get(i), std::marker::PhantomData))
+    }
+}
+impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType for SqlcSliceElem<'_, T> {
+    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
+        T::array_type_info()
+    }
+    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        T::array_compatible(ty)
+    }
+}
+/// Encodes the list as a one-dimensional PostgreSQL array.
+impl<T, B: ?Sized> sqlx::Type<sqlx::Postgres> for dyn SqlcSlice<T, B> + '_
+where
+    T: sqlx::postgres::PgHasArrayType,
+{
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        T::array_type_info()
+    }
+    fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        T::array_compatible(ty)
+    }
+}
+/// Encodes the list as a one-dimensional PostgreSQL array.
+impl<'q, T, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for &(dyn SqlcSlice<T, B> + '_)
+where
+    T: sqlx::Type<sqlx::Postgres> + sqlx::postgres::PgHasArrayType,
+{
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        use sqlx::postgres::PgBindIterExt;
+        self.iter().bind_iter().encode(buf)
+    }
+}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -84,7 +220,7 @@ where
     }
 }
 pub struct ListAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
 }
 impl<'a> ListAuthorsByIDs<'a> {
     pub const QUERY: &'static str = r"SELECT id, name
@@ -139,7 +275,10 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -148,7 +287,7 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
     pub fn build(self) -> ListAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         ListAuthorsByIDs { ids }
@@ -173,8 +312,8 @@ where
     }
 }
 pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a [i64],
-    backup_ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
+    backup_ids: &'a dyn SqlcSlice<i64>,
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub const QUERY: &'static str = r"SELECT id, name
@@ -232,7 +371,10 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], BackupIds)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, BackupIds)> {
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -244,8 +386,8 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
     pub fn backup_ids(
         self,
-        backup_ids: &'a [i64],
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [i64])> {
+        backup_ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a dyn SqlcSlice<i64>)> {
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -254,7 +396,7 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
+impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, &'a dyn SqlcSlice<i64>)> {
     pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
         let (ids, backup_ids) = self.fields;
         ListAuthorsByTwoIdLists { ids, backup_ids }
@@ -279,9 +421,9 @@ where
     }
 }
 pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
     min_id: i64,
-    skip_ids: &'a [i64],
+    skip_ids: &'a dyn SqlcSlice<i64>,
     excluded_name: &'a str,
 }
 impl<'a> ListAuthorsByIDsMixed<'a> {
@@ -350,8 +492,9 @@ impl<'a, MinId, SkipIds, ExcludedName>
 {
     pub fn ids(
         self,
-        ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], MinId, SkipIds, ExcludedName)> {
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, MinId, SkipIds, ExcludedName)>
+    {
         let ((), min_id, skip_ids, excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -380,8 +523,8 @@ impl<'a, Ids, MinId, ExcludedName>
 {
     pub fn skip_ids(
         self,
-        skip_ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, &'a [i64], ExcludedName)> {
+        skip_ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, &'a dyn SqlcSlice<i64>, ExcludedName)> {
         let (ids, min_id, (), excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -403,7 +546,9 @@ impl<'a, Ids, MinId, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, Skip
         }
     }
 }
-impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> {
+impl<'a>
+    ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, i64, &'a dyn SqlcSlice<i64>, &'a str)>
+{
     pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
         let (ids, min_id, skip_ids, excluded_name) = self.fields;
         ListAuthorsByIDsMixed {
@@ -415,7 +560,7 @@ impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> 
     }
 }
 pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub const QUERY: &'static str = r"DELETE FROM authors
@@ -456,7 +601,10 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -465,7 +613,7 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
     pub fn build(self) -> DeleteAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         DeleteAuthorsByIDs { ids }

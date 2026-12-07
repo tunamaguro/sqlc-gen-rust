@@ -156,6 +156,23 @@ See below for examples with other supported crates.
 | `sqlc.narg` | ✅ |
 | `sqlc.slice` | ✅ |
 
+### Array and `sqlc.slice` parameters
+
+One-dimensional array parameters (e.g. `bigint[]`, `text[]`) and `sqlc.slice` parameters are generated as `&dyn SqlcSlice<T, B>`, where `T` is the element type and `B` is its borrowed form (`rs_slice`).
+`SqlcSlice` is implemented for `[U]`, `[U; N]`, `Vec<U>` and references to them where `U: Borrow<B>`, so you can pass borrowed elements without collecting them into a new `Vec`.
+
+```rust
+let names = ["alice", "bob"];
+let ids = vec![1_i64, 2, 3];
+
+let query = ListUsers::builder()
+    .names(&names) // `text[]` accepts `&[&str]` as well as `&[String]`
+    .ids(&ids) // `Vec<i64>` can be passed directly
+    .build();
+```
+
+An empty literal needs a type annotation, e.g. `.ids(&[0_i64; 0])`.
+
 ## Options
 
 ### `db_crate`

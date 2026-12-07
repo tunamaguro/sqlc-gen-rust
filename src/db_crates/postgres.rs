@@ -81,6 +81,14 @@ impl Postgres {
         }
     }
 
+    fn types_path(&self) -> syn::Path {
+        match self {
+            Postgres::Sync => syn::parse_quote! {postgres::types},
+            Postgres::Tokio => syn::parse_quote! {tokio_postgres::types},
+            Postgres::DeadPool => syn::parse_quote! {deadpool_postgres::tokio_postgres::types},
+        }
+    }
+
     fn returning_row(&self, row: &ReturningRows) -> proc_macro2::TokenStream {
         let row_struct = super::make_return_row(row);
 
@@ -211,6 +219,97 @@ impl DbCrate for Postgres {
             #use_tosql
         }
     }
+    fn slice_support(&self) -> proc_macro2::TokenStream {
+        let types = self.types_path();
+        let elem_dyn = quote::quote! {dyn ToSql + Sync};
+        let elem_bound = quote::quote! {ToSql + Sync};
+        let slice_trait =
+            super::make_slice_trait(&elem_dyn, &elem_bound, Some(quote::quote! {Sync}));
+
+        quote::quote! {
+            #slice_trait
+
+            impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
+                /// Number of elements.
+                pub fn len(&self) -> usize {
+                    self.sqlc_len()
+                }
+                /// Returns `true` if there are no elements.
+                pub fn is_empty(&self) -> bool {
+                    self.sqlc_len() == 0
+                }
+                /// Iterate over the elements.
+                pub fn iter(&'s self) -> impl Iterator<Item = &'s (dyn ToSql + Sync)> + 's {
+                    (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
+                }
+            }
+
+            impl<T, B: ?Sized> std::fmt::Debug for dyn SqlcSlice<T, B> + '_ {
+                fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    f.debug_list().entries(self.iter()).finish()
+                }
+            }
+
+            /// Encodes the list as a one-dimensional PostgreSQL array.
+            impl<T, B: ?Sized> ToSql for &(dyn SqlcSlice<T, B> + '_)
+            where
+                T: ToSql,
+            {
+                fn to_sql(
+                    &self,
+                    ty: &#types::Type,
+                    out: &mut #types::private::BytesMut,
+                ) -> Result<#types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+                    let member_type = match ty.kind() {
+                        #types::Kind::Array(member) => member,
+                        _ => return Err(format!("expected array type, got `{ty}`").into()),
+                    };
+                    // oidvector and int2vector require zero indexing
+                    let lower_bound: i32 = match *ty {
+                        #types::Type::OID_VECTOR | #types::Type::INT2_VECTOR => 0,
+                        _ => 1,
+                    };
+                    let len = i32::try_from(self.sqlc_len())?;
+
+                    out.extend_from_slice(&1_i32.to_be_bytes()); // number of dimensions
+                    let flags_at = out.len();
+                    out.extend_from_slice(&0_i32.to_be_bytes()); // has nulls
+                    out.extend_from_slice(&member_type.oid().to_be_bytes());
+                    out.extend_from_slice(&len.to_be_bytes());
+                    out.extend_from_slice(&lower_bound.to_be_bytes());
+
+                    let mut has_null = false;
+                    for elem in self.iter() {
+                        let len_at = out.len();
+                        out.extend_from_slice(&0_i32.to_be_bytes());
+                        let elem_len = match elem.to_sql_checked(member_type, out)? {
+                            #types::IsNull::No => i32::try_from(out.len() - len_at - 4)?,
+                            #types::IsNull::Yes => {
+                                has_null = true;
+                                -1
+                            }
+                        };
+                        out[len_at..len_at + 4].copy_from_slice(&elem_len.to_be_bytes());
+                    }
+                    if has_null {
+                        out[flags_at..flags_at + 4].copy_from_slice(&1_i32.to_be_bytes());
+                    }
+
+                    Ok(#types::IsNull::No)
+                }
+
+                fn accepts(ty: &#types::Type) -> bool {
+                    match ty.kind() {
+                        #types::Kind::Array(member) => <T as ToSql>::accepts(member),
+                        _ => false,
+                    }
+                }
+
+                #types::to_sql_checked!();
+            }
+        }
+    }
+
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
         let fields = enum_type
             .values

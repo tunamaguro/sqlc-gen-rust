@@ -416,8 +416,13 @@ pub fn try_main() -> Result<(), Error> {
     let queries_tt = quote::quote! {#(#queries_ts)*};
 
     let init_tt = config.db_crate.init();
+    let slice_tt = queries
+        .iter()
+        .any(|q| q.fields.iter().any(|f| f.typ.is_slice_param()))
+        .then(|| config.db_crate.slice_support());
     let tt = quote::quote! {
         #init_tt
+        #slice_tt
         #enums_tt
         #queries_tt
     };

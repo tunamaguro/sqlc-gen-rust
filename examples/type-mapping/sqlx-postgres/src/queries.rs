@@ -65,6 +65,142 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
+/// A list of values bound to an array or `sqlc.slice` parameter.
+///
+/// `T` is the Rust type of an element and `B` is a borrowed form of it
+/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
+/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
+/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
+pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
+    /// Number of elements.
+    fn sqlc_len(&self) -> usize;
+    /// Element at `index`. `index` must be less than `sqlc_len()`.
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync);
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        N
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
+where
+    U: std::borrow::Borrow<B> + for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
+where
+    S: SqlcSlice<T, B> + ?Sized,
+{
+    fn sqlc_len(&self) -> usize {
+        (**self).sqlc_len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync) {
+        (**self).sqlc_get(index)
+    }
+}
+/// An element of [`SqlcSlice`], bound as `T`.
+pub struct SqlcSliceElem<'a, T>(
+    &'a (dyn for<'q> sqlx::Encode<'q, sqlx::Postgres> + Sync),
+    std::marker::PhantomData<fn() -> T>,
+);
+impl<T> Clone for SqlcSliceElem<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for SqlcSliceElem<'_, T> {}
+impl<T: sqlx::Type<sqlx::Postgres>> sqlx::Type<sqlx::Postgres> for SqlcSliceElem<'_, T> {
+    fn type_info() -> <sqlx::Postgres as sqlx::Database>::TypeInfo {
+        T::type_info()
+    }
+    fn compatible(ty: &<sqlx::Postgres as sqlx::Database>::TypeInfo) -> bool {
+        T::compatible(ty)
+    }
+}
+impl<'q, T> sqlx::Encode<'q, sqlx::Postgres> for SqlcSliceElem<'_, T> {
+    fn encode_by_ref(
+        &self,
+        buf: &mut <sqlx::Postgres as sqlx::Database>::ArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        self.0.encode_by_ref(buf)
+    }
+    fn produces(&self) -> Option<<sqlx::Postgres as sqlx::Database>::TypeInfo> {
+        self.0.produces()
+    }
+    fn size_hint(&self) -> usize {
+        self.0.size_hint()
+    }
+}
+impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
+    /// Number of elements.
+    pub fn len(&self) -> usize {
+        self.sqlc_len()
+    }
+    /// Returns `true` if there are no elements.
+    pub fn is_empty(&self) -> bool {
+        self.sqlc_len() == 0
+    }
+    /// Iterate over the elements.
+    pub fn iter(&'s self) -> impl Iterator<Item = SqlcSliceElem<'s, T>> + Clone + 's {
+        (0..self.sqlc_len()).map(move |i| SqlcSliceElem(self.sqlc_get(i), std::marker::PhantomData))
+    }
+}
+impl<T: sqlx::postgres::PgHasArrayType> sqlx::postgres::PgHasArrayType for SqlcSliceElem<'_, T> {
+    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
+        T::array_type_info()
+    }
+    fn array_compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        T::array_compatible(ty)
+    }
+}
+/// Encodes the list as a one-dimensional PostgreSQL array.
+impl<T, B: ?Sized> sqlx::Type<sqlx::Postgres> for dyn SqlcSlice<T, B> + '_
+where
+    T: sqlx::postgres::PgHasArrayType,
+{
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        T::array_type_info()
+    }
+    fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        T::array_compatible(ty)
+    }
+}
+/// Encodes the list as a one-dimensional PostgreSQL array.
+impl<'q, T, B: ?Sized> sqlx::Encode<'q, sqlx::Postgres> for &(dyn SqlcSlice<T, B> + '_)
+where
+    T: sqlx::Type<sqlx::Postgres> + sqlx::postgres::PgHasArrayType,
+{
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        use sqlx::postgres::PgBindIterExt;
+        self.iter().bind_iter().encode(buf)
+    }
+}
 #[derive(Debug, Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "mood")]
 pub enum Mood {
@@ -314,7 +450,7 @@ impl<'a> GetMappingBuilder<'a, ()> {
 }
 pub struct InsertMapping<'a> {
     bool_val: bool,
-    bool_array_val: &'a [bool],
+    bool_array_val: &'a dyn SqlcSlice<bool>,
     char_val: i8,
     smallint_val: i16,
     int_val: i32,
@@ -888,12 +1024,12 @@ impl<
 {
     pub fn bool_array_val(
         self,
-        bool_array_val: &'a [bool],
+        bool_array_val: &'a dyn SqlcSlice<bool>,
     ) -> InsertMappingBuilder<
         'a,
         (
             BoolVal,
-            &'a [bool],
+            &'a dyn SqlcSlice<bool>,
             CharVal,
             SmallintVal,
             IntVal,
@@ -7647,7 +7783,7 @@ impl<'a>
         'a,
         (
             bool,
-            &'a [bool],
+            &'a dyn SqlcSlice<bool>,
             i8,
             i16,
             i32,

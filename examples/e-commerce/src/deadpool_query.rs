@@ -3,6 +3,140 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use deadpool_postgres::tokio_postgres::types::ToSql;
+/// A list of values bound to an array or `sqlc.slice` parameter.
+///
+/// `T` is the Rust type of an element and `B` is a borrowed form of it
+/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
+/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
+/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
+pub trait SqlcSlice<T, B: ?Sized = T>: Sync {
+    /// Number of elements.
+    fn sqlc_len(&self) -> usize;
+    /// Element at `index`. `index` must be less than `sqlc_len()`.
+    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync);
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
+where
+    U: std::borrow::Borrow<B> + ToSql + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
+where
+    U: std::borrow::Borrow<B> + ToSql + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        N
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
+where
+    U: std::borrow::Borrow<B> + ToSql + Sync,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
+where
+    S: SqlcSlice<T, B> + ?Sized,
+{
+    fn sqlc_len(&self) -> usize {
+        (**self).sqlc_len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn ToSql + Sync) {
+        (**self).sqlc_get(index)
+    }
+}
+impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
+    /// Number of elements.
+    pub fn len(&self) -> usize {
+        self.sqlc_len()
+    }
+    /// Returns `true` if there are no elements.
+    pub fn is_empty(&self) -> bool {
+        self.sqlc_len() == 0
+    }
+    /// Iterate over the elements.
+    pub fn iter(&'s self) -> impl Iterator<Item = &'s (dyn ToSql + Sync)> + 's {
+        (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
+    }
+}
+impl<T, B: ?Sized> std::fmt::Debug for dyn SqlcSlice<T, B> + '_ {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+/// Encodes the list as a one-dimensional PostgreSQL array.
+impl<T, B: ?Sized> ToSql for &(dyn SqlcSlice<T, B> + '_)
+where
+    T: ToSql,
+{
+    fn to_sql(
+        &self,
+        ty: &deadpool_postgres::tokio_postgres::types::Type,
+        out: &mut deadpool_postgres::tokio_postgres::types::private::BytesMut,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::types::IsNull,
+        Box<dyn std::error::Error + Sync + Send>,
+    > {
+        let member_type = match ty.kind() {
+            deadpool_postgres::tokio_postgres::types::Kind::Array(member) => member,
+            _ => return Err(format!("expected array type, got `{ty}`").into()),
+        };
+        let lower_bound: i32 = match *ty {
+            deadpool_postgres::tokio_postgres::types::Type::OID_VECTOR
+            | deadpool_postgres::tokio_postgres::types::Type::INT2_VECTOR => 0,
+            _ => 1,
+        };
+        let len = i32::try_from(self.sqlc_len())?;
+        out.extend_from_slice(&1_i32.to_be_bytes());
+        let flags_at = out.len();
+        out.extend_from_slice(&0_i32.to_be_bytes());
+        out.extend_from_slice(&member_type.oid().to_be_bytes());
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&lower_bound.to_be_bytes());
+        let mut has_null = false;
+        for elem in self.iter() {
+            let len_at = out.len();
+            out.extend_from_slice(&0_i32.to_be_bytes());
+            let elem_len = match elem.to_sql_checked(member_type, out)? {
+                deadpool_postgres::tokio_postgres::types::IsNull::No => {
+                    i32::try_from(out.len() - len_at - 4)?
+                }
+                deadpool_postgres::tokio_postgres::types::IsNull::Yes => {
+                    has_null = true;
+                    -1
+                }
+            };
+            out[len_at..len_at + 4].copy_from_slice(&elem_len.to_be_bytes());
+        }
+        if has_null {
+            out[flags_at..flags_at + 4].copy_from_slice(&1_i32.to_be_bytes());
+        }
+        Ok(deadpool_postgres::tokio_postgres::types::IsNull::No)
+    }
+    fn accepts(ty: &deadpool_postgres::tokio_postgres::types::Type) -> bool {
+        match ty.kind() {
+            deadpool_postgres::tokio_postgres::types::Kind::Array(member) => {
+                <T as ToSql>::accepts(member)
+            }
+            _ => false,
+        }
+    }
+    deadpool_postgres::tokio_postgres::types::to_sql_checked!();
+}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "order_status")]
 pub enum OrderStatus {
@@ -831,7 +965,7 @@ pub struct SearchProducts<'a> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a [i32],
+    category_ids: &'a dyn SqlcSlice<i32>,
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -972,8 +1106,18 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
 {
     pub fn category_ids(
         self,
-        category_ids: &'a [i32],
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, &'a [i32], MinPrice, MaxPrice)> {
+        category_ids: &'a dyn SqlcSlice<i32>,
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            Limit,
+            Offset,
+            Name,
+            &'a dyn SqlcSlice<i32>,
+            MinPrice,
+            MaxPrice,
+        ),
+    > {
         let (limit, offset, name, (), min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -1019,7 +1163,7 @@ impl<'a>
             i32,
             i32,
             Option<&'a str>,
-            &'a [i32],
+            &'a dyn SqlcSlice<i32>,
             Option<i32>,
             Option<i32>,
         ),

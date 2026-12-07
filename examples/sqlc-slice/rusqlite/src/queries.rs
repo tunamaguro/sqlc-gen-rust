@@ -15,6 +15,76 @@ impl RusqliteClient for rusqlite::Transaction<'_> {
         rusqlite::Connection::prepare(&self, sql)
     }
 }
+/// A list of values bound to an array or `sqlc.slice` parameter.
+///
+/// `T` is the Rust type of an element and `B` is a borrowed form of it
+/// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
+/// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
+/// `&[&str]` and `&Vec<String>` can all be passed without allocating.
+pub trait SqlcSlice<T, B: ?Sized = T> {
+    /// Number of elements.
+    fn sqlc_len(&self) -> usize;
+    /// Element at `index`. `index` must be less than `sqlc_len()`.
+    fn sqlc_get(&self, index: usize) -> &(dyn rusqlite::ToSql);
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
+where
+    U: std::borrow::Borrow<B> + rusqlite::ToSql,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn rusqlite::ToSql) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
+where
+    U: std::borrow::Borrow<B> + rusqlite::ToSql,
+{
+    fn sqlc_len(&self) -> usize {
+        N
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn rusqlite::ToSql) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
+where
+    U: std::borrow::Borrow<B> + rusqlite::ToSql,
+{
+    fn sqlc_len(&self) -> usize {
+        self.len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn rusqlite::ToSql) {
+        &self[index]
+    }
+}
+impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
+where
+    S: SqlcSlice<T, B> + ?Sized,
+{
+    fn sqlc_len(&self) -> usize {
+        (**self).sqlc_len()
+    }
+    fn sqlc_get(&self, index: usize) -> &(dyn rusqlite::ToSql) {
+        (**self).sqlc_get(index)
+    }
+}
+impl<'s, T, B: ?Sized> dyn SqlcSlice<T, B> + 's {
+    /// Number of elements.
+    pub fn len(&self) -> usize {
+        self.sqlc_len()
+    }
+    /// Returns `true` if there are no elements.
+    pub fn is_empty(&self) -> bool {
+        self.sqlc_len() == 0
+    }
+    /// Iterate over the elements.
+    pub fn iter(&'s self) -> impl Iterator<Item = &'s dyn rusqlite::ToSql> + 's {
+        (0..self.sqlc_len()).map(move |i| self.sqlc_get(i))
+    }
+}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -28,7 +98,7 @@ impl ListAuthorsByIDsRow {
     }
 }
 pub struct ListAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
     __query: String,
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -56,9 +126,7 @@ impl<'a> ListAuthorsByIDs<'a> {
         client.prepare(self.query_str())
     }
     pub fn as_params(&self) -> impl rusqlite::Params {
-        rusqlite::params_from_iter(
-            core::iter::empty().chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
-        )
+        rusqlite::params_from_iter(core::iter::empty().chain(self.ids.iter()))
     }
 }
 impl<'a> ListAuthorsByIDs<'a> {
@@ -74,7 +142,10 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -83,7 +154,7 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> ListAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
     pub fn build(self) -> ListAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = ListAuthorsByIDs::QUERY;
@@ -116,8 +187,8 @@ impl ListAuthorsByTwoIdListsRow {
     }
 }
 pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a [i64],
-    backup_ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
+    backup_ids: &'a dyn SqlcSlice<i64>,
     __query: String,
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
@@ -148,8 +219,8 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub fn as_params(&self) -> impl rusqlite::Params {
         rusqlite::params_from_iter(
             core::iter::empty()
-                .chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql))
-                .chain(self.backup_ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
+                .chain(self.ids.iter())
+                .chain(self.backup_ids.iter()),
         )
     }
 }
@@ -166,7 +237,10 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], BackupIds)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, BackupIds)> {
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -178,8 +252,8 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
 impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
     pub fn backup_ids(
         self,
-        backup_ids: &'a [i64],
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [i64])> {
+        backup_ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a dyn SqlcSlice<i64>)> {
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -188,7 +262,7 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
+impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a dyn SqlcSlice<i64>, &'a dyn SqlcSlice<i64>)> {
     pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
         let (ids, backup_ids) = self.fields;
         let __query = ListAuthorsByTwoIdLists::QUERY;
@@ -232,9 +306,9 @@ impl ListAuthorsByIDsMixedRow {
     }
 }
 pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
     id: i64,
-    skip_ids: &'a [i64],
+    skip_ids: &'a dyn SqlcSlice<i64>,
     name: &'a str,
     __query: String,
 }
@@ -268,9 +342,9 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
     pub fn as_params(&self) -> impl rusqlite::Params {
         rusqlite::params_from_iter(
             core::iter::empty()
-                .chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql))
+                .chain(self.ids.iter())
                 .chain(core::iter::once(&self.id as &dyn rusqlite::ToSql))
-                .chain(self.skip_ids.iter().map(|v| v as &dyn rusqlite::ToSql))
+                .chain(self.skip_ids.iter())
                 .chain(core::iter::once(&self.name as &dyn rusqlite::ToSql)),
         )
     }
@@ -290,8 +364,8 @@ pub struct ListAuthorsByIDsMixedBuilder<'a, Fields = ((), (), (), ())> {
 impl<'a, Id, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, ((), Id, SkipIds, Name)> {
     pub fn ids(
         self,
-        ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], Id, SkipIds, Name)> {
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, Id, SkipIds, Name)> {
         let ((), id, skip_ids, name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -313,8 +387,8 @@ impl<'a, Ids, SkipIds, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, (), SkipIds,
 impl<'a, Ids, Id, Name> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, (), Name)> {
     pub fn skip_ids(
         self,
-        skip_ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a [i64], Name)> {
+        skip_ids: &'a dyn SqlcSlice<i64>,
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, &'a dyn SqlcSlice<i64>, Name)> {
         let (ids, id, (), name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -336,7 +410,9 @@ impl<'a, Ids, Id, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, Id, SkipIds, (
         }
     }
 }
-impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> {
+impl<'a>
+    ListAuthorsByIDsMixedBuilder<'a, (&'a dyn SqlcSlice<i64>, i64, &'a dyn SqlcSlice<i64>, &'a str)>
+{
     pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
         let (ids, id, skip_ids, name) = self.fields;
         let __query = ListAuthorsByIDsMixed::QUERY;
@@ -370,7 +446,7 @@ impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> 
     }
 }
 pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a [i64],
+    ids: &'a dyn SqlcSlice<i64>,
     __query: String,
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
@@ -391,9 +467,7 @@ impl<'a> DeleteAuthorsByIDs<'a> {
         client.prepare(self.query_str())
     }
     pub fn as_params(&self) -> impl rusqlite::Params {
-        rusqlite::params_from_iter(
-            core::iter::empty().chain(self.ids.iter().map(|v| v as &dyn rusqlite::ToSql)),
-        )
+        rusqlite::params_from_iter(core::iter::empty().chain(self.ids.iter()))
     }
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
@@ -409,7 +483,10 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids(
+        self,
+        ids: &'a dyn SqlcSlice<i64>,
+    ) -> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -418,7 +495,7 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a dyn SqlcSlice<i64>,)> {
     pub fn build(self) -> DeleteAuthorsByIDs<'a> {
         let (ids,) = self.fields;
         let __query = DeleteAuthorsByIDs::QUERY;

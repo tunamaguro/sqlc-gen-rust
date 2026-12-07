@@ -27,6 +27,11 @@ pub(super) trait DbCrate {
         proc_macro2::TokenStream::new()
     }
 
+    /// Generate the `SqlcSlice` trait and its helpers.
+    ///
+    /// Only emitted when at least one query takes a list parameter.
+    fn slice_support(&self) -> proc_macro2::TokenStream;
+
     /// Generate enum
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream;
     /// Generate returning row and query fn
@@ -47,6 +52,14 @@ impl DbCrate for SupportedDbCrate {
             Self::Postgres(postgres) => postgres.init(),
             Self::Sqlx(sqlx) => sqlx.init(),
             Self::Rusqlite(rusqlite) => rusqlite.init(),
+        }
+    }
+
+    fn slice_support(&self) -> proc_macro2::TokenStream {
+        match self {
+            Self::Postgres(postgres) => postgres.slice_support(),
+            Self::Sqlx(sqlx) => sqlx.slice_support(),
+            Self::Rusqlite(rusqlite) => rusqlite.slice_support(),
         }
     }
 
@@ -418,5 +431,79 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
         };
 
         tokens.extend(tt);
+    }
+}
+
+/// Generate the `SqlcSlice` trait and its blanket implementations.
+///
+/// `elem_dyn` is the trait object each element is exposed as (e.g. `dyn ToSql + Sync`),
+/// and `elem_bound` is the bound an element type must satisfy to be exposed as it.
+fn make_slice_trait(
+    elem_dyn: &proc_macro2::TokenStream,
+    elem_bound: &proc_macro2::TokenStream,
+    supertrait: Option<proc_macro2::TokenStream>,
+) -> proc_macro2::TokenStream {
+    let supertrait = supertrait.map(|s| quote::quote! {: #s});
+    quote::quote! {
+        /// A list of values bound to an array or `sqlc.slice` parameter.
+        ///
+        /// `T` is the Rust type of an element and `B` is a borrowed form of it
+        /// (for example `SqlcSlice<String, str>`). It is implemented for `[U]`, `[U; N]`,
+        /// `Vec<U>` and references to them where `U: Borrow<B>`, so `&[String]`,
+        /// `&[&str]` and `&Vec<String>` can all be passed without allocating.
+        pub trait SqlcSlice<T, B: ?Sized = T> #supertrait {
+            /// Number of elements.
+            fn sqlc_len(&self) -> usize;
+            /// Element at `index`. `index` must be less than `sqlc_len()`.
+            fn sqlc_get(&self, index: usize) -> &(#elem_dyn);
+        }
+
+        impl<T, B: ?Sized, U> SqlcSlice<T, B> for [U]
+        where
+            U: std::borrow::Borrow<B> + #elem_bound,
+        {
+            fn sqlc_len(&self) -> usize {
+                self.len()
+            }
+            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
+                &self[index]
+            }
+        }
+
+        impl<T, B: ?Sized, U, const N: usize> SqlcSlice<T, B> for [U; N]
+        where
+            U: std::borrow::Borrow<B> + #elem_bound,
+        {
+            fn sqlc_len(&self) -> usize {
+                N
+            }
+            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
+                &self[index]
+            }
+        }
+
+        impl<T, B: ?Sized, U> SqlcSlice<T, B> for Vec<U>
+        where
+            U: std::borrow::Borrow<B> + #elem_bound,
+        {
+            fn sqlc_len(&self) -> usize {
+                self.len()
+            }
+            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
+                &self[index]
+            }
+        }
+
+        impl<T, B: ?Sized, S> SqlcSlice<T, B> for &S
+        where
+            S: SqlcSlice<T, B> + ?Sized,
+        {
+            fn sqlc_len(&self) -> usize {
+                (**self).sqlc_len()
+            }
+            fn sqlc_get(&self, index: usize) -> &(#elem_dyn) {
+                (**self).sqlc_get(index)
+            }
+        }
     }
 }

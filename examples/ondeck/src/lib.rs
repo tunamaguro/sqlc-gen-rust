@@ -38,7 +38,8 @@ mod tests {
             .unwrap();
 
         // Create venue
-        let tags = vec!["rock".to_string(), "punk".to_string()];
+        // `&[&str]` is accepted for a `text[]` parameter
+        let tags = ["rock", "punk"];
         let statuses = vec![Status::Open, Status::Closed];
         let create_venue = CreateVenue::builder()
             .slug("the-fillmore")

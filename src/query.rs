@@ -207,6 +207,14 @@ impl RsColType {
         self.dim != 0
     }
 
+    /// Whether this column is passed as a one-dimensional list (`T[]` or `sqlc.slice`).
+    ///
+    /// Such parameters are accepted as `&dyn SqlcSlice<T, B>` so that callers can pass
+    /// `&[T]`, `&[&B]`, `Vec<T>` and so on without allocating.
+    pub(crate) fn is_slice_param(&self) -> bool {
+        self.dim == 1
+    }
+
     pub(crate) fn new_with_type(
         db_type: &DbTypeMap,
         column: &plugin::Column,
@@ -260,6 +268,16 @@ impl RsColType {
             0 => {
                 let slice_type = self.rs_type.slice();
                 quote::quote! {#slice_type}
+            }
+            1 => {
+                let owned_type = self.rs_type.owned();
+                let slice_trait = if self.rs_type.slice.is_some() {
+                    let slice_type = self.rs_type.slice();
+                    quote::quote! {SqlcSlice<#owned_type, #slice_type>}
+                } else {
+                    quote::quote! {SqlcSlice<#owned_type>}
+                };
+                quote::quote! {dyn #slice_trait}
             }
             _ => {
                 let mut base_type = self.rs_type.owned();

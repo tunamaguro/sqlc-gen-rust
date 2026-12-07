@@ -36,7 +36,7 @@ mod tests {
 
         // 0 ids → empty array
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&[])
+            .ids(&[0_i64; 0])
             .build()
             .query_many(pool)
             .await
@@ -65,6 +65,26 @@ mod tests {
         assert_eq!(authors.len(), 2);
         assert_eq!(authors[0].id, 1);
         assert_eq!(authors[1].id, 3);
+
+        // Borrowed elements are accepted without collecting into a new Vec
+        let id_refs = [&ids[0], &ids[1]];
+        let authors = queries::ListAuthorsByIDs::builder()
+            .ids(&id_refs)
+            .build()
+            .query_many(pool)
+            .await
+            .unwrap();
+        assert_eq!(authors.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
+
+        // Vec is accepted as is
+        let id_vec = ids.to_vec();
+        let authors = queries::ListAuthorsByIDs::builder()
+            .ids(&id_vec)
+            .build()
+            .query_many(pool)
+            .await
+            .unwrap();
+        assert_eq!(authors.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 3]);
     }
 
     #[test_context(SqlxPgContext)]
@@ -76,8 +96,8 @@ mod tests {
 
         // both empty
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&[])
-            .backup_ids(&[])
+            .ids(&[0_i64; 0])
+            .backup_ids(&[0_i64; 0])
             .build()
             .query_many(pool)
             .await
@@ -88,7 +108,7 @@ mod tests {
         let ids = [1i64];
         let authors = queries::ListAuthorsByTwoIdLists::builder()
             .ids(&ids)
-            .backup_ids(&[])
+            .backup_ids(&[0_i64; 0])
             .build()
             .query_many(pool)
             .await
@@ -118,9 +138,9 @@ mod tests {
 
         // 0 ids → empty array
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&[])
+            .ids(&[0_i64; 0])
             .min_id(1)
-            .skip_ids(&[])
+            .skip_ids(&[0_i64; 0])
             .excluded_name("X")
             .build()
             .query_many(pool)
