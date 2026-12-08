@@ -166,7 +166,6 @@ impl DbCrate for Rusqlite {
         }
     }
 
-    /// Each element of an expanded `sqlc.slice` is bound as `&dyn rusqlite::ToSql`
     fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
         syn::parse_quote! { rusqlite::ToSql }
     }

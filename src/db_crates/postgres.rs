@@ -216,7 +216,6 @@ impl DbCrate for Postgres {
         }
     }
 
-    /// `ToSql` is implemented for `&[T]` where `T: ToSql`, and `Sync` is required by `as_params`
     fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
         let to_sql = self.tosql_trait();
         syn::parse_quote! { #to_sql + Sync }

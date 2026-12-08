@@ -253,7 +253,7 @@ impl RsColType {
                 owned: self.rs_type.owned().clone(),
                 borrowed: self.rs_type.slice().clone(),
             }),
-            // An element of a nested array is `Vec<..>`, which has no `rs_slice`
+            // The borrowed element of a nested array is `Vec<..>` itself
             dim => {
                 let owned = wrap_vec(self.rs_type.owned().clone(), dim - 1);
                 Some(SliceElemType {
@@ -953,7 +953,7 @@ mod tests {
         assert_type(&elem.owned, "String");
         assert_type(&elem.borrowed, "str");
 
-        // an element of a nested array is `Vec<..>`, which has no `rs_slice`
+        // the borrowed element of a nested array is `Vec<..>` itself
         let nested = col_type("String", Some("str"), false, 2, true);
         let elem = nested.slice_elem().unwrap();
         assert_type(&elem.owned, "Vec<String>");

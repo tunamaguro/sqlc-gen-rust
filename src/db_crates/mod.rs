@@ -32,8 +32,7 @@ pub(super) trait DbCrate {
     /// Bounds which the element type of a slice (array) parameter must satisfy
     /// to be bound by this crate, e.g. `ToSql + Sync`.
     ///
-    /// They become supertraits of the generated `SliceElem` trait, so they must hold
-    /// for `&T` whenever they hold for `T`. See [`slice_elem`] for details.
+    /// They become supertraits of the generated `SliceElem` trait. See [`slice_elem`] for details.
     fn slice_elem_bounds(&self) -> slice_elem::Bounds;
 
     /// Generate the `SliceElem` trait for element types of all slice parameters in the output.
@@ -153,11 +152,8 @@ enum DataBaseKind {
 /// A parameter of a query and the generic type parameter assigned to it
 struct ParamField<'a> {
     field: &'a query::ColumnField,
-    /// Generic type parameter of this field.
-    ///
-    /// Used as the type-state of the builder, and as the element type of a slice parameter.
-    /// Prefixed with `__` so that it never shadows user-defined types
-    /// (e.g. an enum `Status` for a field `status`).
+    /// Generic type parameter of this field, e.g. `__Status` for `status`.
+    /// It never collides with user-defined types.
     generic: syn::Ident,
     /// Element type if this is a slice parameter
     slice_elem: Option<query::SliceElemType>,

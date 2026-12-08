@@ -521,8 +521,6 @@ impl DbCrate for Sqlx {
         map
     }
 
-    /// Postgres binds `&[T]` as a single array parameter, which requires `T: PgHasArrayType`.
-    /// MySQL and SQLite bind each element of an expanded `sqlc.slice`.
     fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
         let database = self.database_ident();
         let mut bounds: crate::db_crates::slice_elem::Bounds = syn::parse_quote! {
@@ -578,8 +576,6 @@ impl DbCrate for Sqlx {
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
         let query_ast = super::QueryAst::new(query, (*self).into());
 
-        // Associated functions without `self` and methods go to separate impl blocks.
-        // See `QueryAst::impl_blocks`.
         let (constructor_fns, method_fns) = {
             let database_ident = self.database_ident();
             let row_ident = row.struct_ident();

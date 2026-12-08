@@ -12,12 +12,12 @@
 //! `SliceElem<T, B>` is sealed. It is implemented only for the owned type `T` (`rs_type`)
 //! and the borrowed type `&B` (`&rs_slice`, or `&rs_type` if `rs_slice` is not set),
 //! so `tags` above accepts `&[String]` and `&[&str]` but not `&[&String]`.
-//! The borrowed type is a parameter of the trait, so columns sharing the owned type
-//! but having different `rs_slice` never accept each other's borrowed type.
+//! Columns sharing the owned type but having different `rs_slice` never accept
+//! each other's borrowed type.
 //!
 //! Each database crate supplies the bounds which an element must satisfy to be bound
 //! as a parameter via [`super::DbCrate::slice_elem_bounds`]. They become supertraits of
-//! `SliceElem`, so generic code can bind `&[E]` knowing only `E: SliceElem<T, B>`.
+//! `SliceElem`.
 //!
 //! The generated code looks like below:
 //!
@@ -53,11 +53,8 @@ pub(crate) fn bound(elem: &SliceElemType) -> syn::TypeParamBound {
 
 /// Items defining `SliceElem` for `elems`. Returns nothing if `elems` is empty.
 ///
-/// The owned type is covered by a blanket implementation. The borrowed type needs
-/// a concrete implementation for each `(owned, borrowed)` pair, because a blanket over
-/// `&B` would overlap with the one over `T` when `T = &B`. Duplicated implementations
-/// are removed by comparing their tokens, so the same type must be spelled the same way
-/// (e.g. not mixing `String` and `std::string::String`).
+/// The same type spelled differently (e.g. `String` and `std::string::String`)
+/// produces conflicting implementations.
 pub(crate) fn definitions(bounds: &Bounds, elems: &[SliceElemType]) -> Vec<syn::Item> {
     if elems.is_empty() {
         return Vec::new();
