@@ -118,6 +118,18 @@ mod tests {
             .unwrap();
         assert_eq!(authors.len(), 0);
 
+        // 0 skip_ids → `NOT IN` an empty set excludes nothing
+        let ids = [1i64, 2i64, 3i64];
+        let authors = queries::ListAuthorsByIDsMixed::builder()
+            .ids(&ids)
+            .id(1)
+            .skip_ids::<i64>(&[])
+            .name("X")
+            .build()
+            .query_many(conn)
+            .unwrap();
+        assert_eq!(authors.len(), 3);
+
         let ids = [1i64];
         let skip_ids = [2i64];
         let authors = queries::ListAuthorsByIDsMixed::builder()
