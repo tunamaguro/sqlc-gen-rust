@@ -81,8 +81,11 @@ pub struct CreateItemBuilder<'a, Fields = ((), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Gen, Self_, Column> CreateItemBuilder<'a, ((), Gen, Self_, Column)> {
-    pub fn r#type(self, r#type: &'a str) -> CreateItemBuilder<'a, (&'a str, Gen, Self_, Column)> {
+impl<'a, __Gen, __Self, __Column> CreateItemBuilder<'a, ((), __Gen, __Self, __Column)> {
+    pub fn r#type(
+        self,
+        r#type: &'a str,
+    ) -> CreateItemBuilder<'a, (&'a str, __Gen, __Self, __Column)> {
         let ((), r#gen, self_, column_) = self.fields;
         let _phantom = self._phantom;
         CreateItemBuilder {
@@ -91,8 +94,8 @@ impl<'a, Gen, Self_, Column> CreateItemBuilder<'a, ((), Gen, Self_, Column)> {
         }
     }
 }
-impl<'a, Type, Self_, Column> CreateItemBuilder<'a, (Type, (), Self_, Column)> {
-    pub fn r#gen(self, r#gen: i64) -> CreateItemBuilder<'a, (Type, i64, Self_, Column)> {
+impl<'a, __Type, __Self, __Column> CreateItemBuilder<'a, (__Type, (), __Self, __Column)> {
+    pub fn r#gen(self, r#gen: i64) -> CreateItemBuilder<'a, (__Type, i64, __Self, __Column)> {
         let (r#type, (), self_, column_) = self.fields;
         let _phantom = self._phantom;
         CreateItemBuilder {
@@ -101,8 +104,11 @@ impl<'a, Type, Self_, Column> CreateItemBuilder<'a, (Type, (), Self_, Column)> {
         }
     }
 }
-impl<'a, Type, Gen, Column> CreateItemBuilder<'a, (Type, Gen, (), Column)> {
-    pub fn self_(self, self_: &'a str) -> CreateItemBuilder<'a, (Type, Gen, &'a str, Column)> {
+impl<'a, __Type, __Gen, __Column> CreateItemBuilder<'a, (__Type, __Gen, (), __Column)> {
+    pub fn self_(
+        self,
+        self_: &'a str,
+    ) -> CreateItemBuilder<'a, (__Type, __Gen, &'a str, __Column)> {
         let (r#type, r#gen, (), column_) = self.fields;
         let _phantom = self._phantom;
         CreateItemBuilder {
@@ -111,8 +117,11 @@ impl<'a, Type, Gen, Column> CreateItemBuilder<'a, (Type, Gen, (), Column)> {
         }
     }
 }
-impl<'a, Type, Gen, Self_> CreateItemBuilder<'a, (Type, Gen, Self_, ())> {
-    pub fn column_(self, column_: &'a str) -> CreateItemBuilder<'a, (Type, Gen, Self_, &'a str)> {
+impl<'a, __Type, __Gen, __Self> CreateItemBuilder<'a, (__Type, __Gen, __Self, ())> {
+    pub fn column_(
+        self,
+        column_: &'a str,
+    ) -> CreateItemBuilder<'a, (__Type, __Gen, __Self, &'a str)> {
         let (r#type, r#gen, self_, ()) = self.fields;
         let _phantom = self._phantom;
         CreateItemBuilder {

@@ -119,8 +119,8 @@ pub struct CreateAuthorsBuilder<'a, Fields = ((), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Name, Bio> CreateAuthorsBuilder<'a, ((), Name, Bio)> {
-    pub fn id(self, id: i64) -> CreateAuthorsBuilder<'a, (i64, Name, Bio)> {
+impl<'a, __Name, __Bio> CreateAuthorsBuilder<'a, ((), __Name, __Bio)> {
+    pub fn id(self, id: i64) -> CreateAuthorsBuilder<'a, (i64, __Name, __Bio)> {
         let ((), name, bio) = self.fields;
         let _phantom = self._phantom;
         CreateAuthorsBuilder {
@@ -129,8 +129,8 @@ impl<'a, Name, Bio> CreateAuthorsBuilder<'a, ((), Name, Bio)> {
         }
     }
 }
-impl<'a, Id, Bio> CreateAuthorsBuilder<'a, (Id, (), Bio)> {
-    pub fn name(self, name: &'a str) -> CreateAuthorsBuilder<'a, (Id, &'a str, Bio)> {
+impl<'a, __Id, __Bio> CreateAuthorsBuilder<'a, (__Id, (), __Bio)> {
+    pub fn name(self, name: &'a str) -> CreateAuthorsBuilder<'a, (__Id, &'a str, __Bio)> {
         let (id, (), bio) = self.fields;
         let _phantom = self._phantom;
         CreateAuthorsBuilder {
@@ -139,11 +139,11 @@ impl<'a, Id, Bio> CreateAuthorsBuilder<'a, (Id, (), Bio)> {
         }
     }
 }
-impl<'a, Id, Name> CreateAuthorsBuilder<'a, (Id, Name, ())> {
+impl<'a, __Id, __Name> CreateAuthorsBuilder<'a, (__Id, __Name, ())> {
     pub fn bio(
         self,
         bio: Option<&'a str>,
-    ) -> CreateAuthorsBuilder<'a, (Id, Name, Option<&'a str>)> {
+    ) -> CreateAuthorsBuilder<'a, (__Id, __Name, Option<&'a str>)> {
         let (id, name, ()) = self.fields;
         let _phantom = self._phantom;
         CreateAuthorsBuilder {

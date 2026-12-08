@@ -49,6 +49,16 @@ impl Postgres {
         }
     }
 
+    fn tosql_trait(&self) -> syn::Path {
+        match self {
+            Postgres::Sync => syn::parse_quote! {postgres::types::ToSql},
+            Postgres::Tokio => syn::parse_quote! {tokio_postgres::types::ToSql},
+            Postgres::DeadPool => {
+                syn::parse_quote! {deadpool_postgres::tokio_postgres::types::ToSql}
+            }
+        }
+    }
+
     fn error_type(&self) -> syn::Type {
         match self {
             Postgres::Sync => syn::parse_quote! {postgres::Error},
@@ -199,18 +209,18 @@ impl DbCrate for Postgres {
     }
 
     fn init(&self) -> proc_macro2::TokenStream {
-        let use_tosql = match self {
-            Postgres::Sync => quote::quote! {use postgres::types::ToSql;},
-            Postgres::Tokio => quote::quote! {use tokio_postgres::types::ToSql;},
-            Postgres::DeadPool => {
-                quote::quote! {use deadpool_postgres::tokio_postgres::types::ToSql;}
-            }
-        };
+        let to_sql = self.tosql_trait();
 
         quote::quote! {
-            #use_tosql
+            use #to_sql;
         }
     }
+
+    fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
+        let to_sql = self.tosql_trait();
+        syn::parse_quote! { #to_sql + Sync }
+    }
+
     fn defined_enum(&self, enum_type: &DbEnum) -> proc_macro2::TokenStream {
         let fields = enum_type
             .values
@@ -326,14 +336,6 @@ impl DbCrate for Postgres {
         };
 
         let fetch_tt = {
-            let struct_ident = &query_ast.ident;
-            let imp_ident = if query_ast.need_lifetime() {
-                let lifetime = &query_ast.lifetime;
-                quote::quote! {<#lifetime> #struct_ident<#lifetime>}
-            } else {
-                quote::quote! {#struct_ident}
-            };
-
             let param_num = proc_macro2::Literal::usize_unsuffixed(query.fields.len());
             let params = query_ast.fields().map(|f| {
                 let name = &f.name;
@@ -362,8 +364,9 @@ impl DbCrate for Postgres {
                 },
             };
 
-            quote::quote! {
-                impl #imp_ident {
+            let impls = query_ast.impl_blocks(
+                proc_macro2::TokenStream::new(),
+                quote::quote! {
                     #query_fns
 
                     #prepare_fn
@@ -371,8 +374,9 @@ impl DbCrate for Postgres {
                     pub fn as_params(&self) -> [&(dyn ToSql + Sync); #param_num] {
                         [ #(#params,)* ]
                     }
-                }
-            }
+                },
+            );
+            quote::quote! { #(#impls)* }
         };
 
         let returning_row = query

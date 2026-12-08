@@ -236,8 +236,8 @@ pub struct CreateAuthorBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Bio> CreateAuthorBuilder<'a, ((), Bio)> {
-    pub fn name(self, name: &'a str) -> CreateAuthorBuilder<'a, (&'a str, Bio)> {
+impl<'a, __Bio> CreateAuthorBuilder<'a, ((), __Bio)> {
+    pub fn name(self, name: &'a str) -> CreateAuthorBuilder<'a, (&'a str, __Bio)> {
         let ((), bio) = self.fields;
         let _phantom = self._phantom;
         CreateAuthorBuilder {
@@ -246,8 +246,8 @@ impl<'a, Bio> CreateAuthorBuilder<'a, ((), Bio)> {
         }
     }
 }
-impl<'a, Name> CreateAuthorBuilder<'a, (Name, ())> {
-    pub fn bio(self, bio: Option<&'a str>) -> CreateAuthorBuilder<'a, (Name, Option<&'a str>)> {
+impl<'a, __Name> CreateAuthorBuilder<'a, (__Name, ())> {
+    pub fn bio(self, bio: Option<&'a str>) -> CreateAuthorBuilder<'a, (__Name, Option<&'a str>)> {
         let (name, ()) = self.fields;
         let _phantom = self._phantom;
         CreateAuthorBuilder {

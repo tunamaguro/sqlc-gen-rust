@@ -36,7 +36,7 @@ mod tests {
 
         // 0 ids → empty array
         let authors = queries::ListAuthorsByIDs::builder()
-            .ids(&[])
+            .ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -65,6 +65,18 @@ mod tests {
         assert_eq!(authors.len(), 2);
         assert_eq!(authors[0].id, 1);
         assert_eq!(authors[1].id, 3);
+
+        // a slice of references is also accepted
+        let id_refs = ids.iter().collect::<Vec<&i64>>();
+        let authors = queries::ListAuthorsByIDs::builder()
+            .ids(&id_refs)
+            .build()
+            .query_many(pool)
+            .await
+            .unwrap();
+        assert_eq!(authors.len(), 2);
+        assert_eq!(authors[0].id, 1);
+        assert_eq!(authors[1].id, 3);
     }
 
     #[test_context(SqlxPgContext)]
@@ -76,8 +88,8 @@ mod tests {
 
         // both empty
         let authors = queries::ListAuthorsByTwoIdLists::builder()
-            .ids(&[])
-            .backup_ids(&[])
+            .ids::<i64>(&[])
+            .backup_ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -88,7 +100,7 @@ mod tests {
         let ids = [1i64];
         let authors = queries::ListAuthorsByTwoIdLists::builder()
             .ids(&ids)
-            .backup_ids(&[])
+            .backup_ids::<i64>(&[])
             .build()
             .query_many(pool)
             .await
@@ -118,9 +130,9 @@ mod tests {
 
         // 0 ids → empty array
         let authors = queries::ListAuthorsByIDsMixed::builder()
-            .ids(&[])
+            .ids::<i64>(&[])
             .min_id(1)
-            .skip_ids(&[])
+            .skip_ids::<i64>(&[])
             .excluded_name("X")
             .build()
             .query_many(pool)

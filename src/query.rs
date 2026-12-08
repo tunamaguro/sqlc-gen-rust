@@ -165,17 +165,13 @@ impl RsType {
     }
 
     /// 自己所有の型を返す
-    pub(crate) fn owned(&self) -> proc_macro2::TokenStream {
-        self.owned.to_token_stream()
+    pub(crate) fn owned(&self) -> &syn::Type {
+        &self.owned
     }
 
     /// スライスの型を返す。これに`&`をつけると参照になる
-    pub(crate) fn slice(&self) -> proc_macro2::TokenStream {
-        if let Some(ref slice) = self.slice {
-            slice.to_token_stream()
-        } else {
-            self.owned()
-        }
+    pub(crate) fn slice(&self) -> &syn::Type {
+        self.slice.as_ref().unwrap_or(&self.owned)
     }
 }
 
@@ -229,21 +225,16 @@ impl RsColType {
         })
     }
 
-    /// Convert to tokens for row struct
-    pub(crate) fn to_row_tokens(&self) -> proc_macro2::TokenStream {
-        let base_type = self.rs_type.owned();
-
+    /// Type of the field in the returning row struct
+    pub(crate) fn to_row_type(&self) -> syn::Type {
         // 配列の次元数に応じてVecでラップ
-        let mut wrapped_type = base_type;
-        for _ in 0..self.dim {
-            wrapped_type = quote::quote! { Vec<#wrapped_type> };
-        }
+        let wrapped = wrap_vec(self.rs_type.owned().clone(), self.dim);
 
         // optionalの場合はOptionでラップ
         if self.optional {
-            quote::quote! { Option<#wrapped_type> }
+            syn::parse_quote! { Option<#wrapped> }
         } else {
-            wrapped_type
+            wrapped
         }
     }
 
@@ -254,38 +245,67 @@ impl RsColType {
         is_slice || copy_expensive
     }
 
-    /// Convert to tokens for function parameter struct
-    pub(crate) fn to_param_tokens(&self, life_time: &syn::Lifetime) -> proc_macro2::TokenStream {
-        let wrapped_type = match self.dim {
-            0 => {
-                let slice_type = self.rs_type.slice();
-                quote::quote! {#slice_type}
-            }
-            _ => {
-                let mut base_type = self.rs_type.owned();
-                for _ in 1..self.dim {
-                    base_type = quote::quote! {Vec<#base_type>}
-                }
-
-                quote::quote! {[#base_type]}
-            }
-        };
-
-        match (self.need_lifetime(), self.optional) {
-            (true, true) => {
-                quote::quote! {Option<&#life_time #wrapped_type>}
-            }
-            (true, false) => {
-                quote::quote! {&#life_time #wrapped_type}
-            }
-            (false, true) => {
-                quote::quote! {Option<#wrapped_type>}
-            }
-            (false, false) => {
-                quote::quote! {#wrapped_type}
+    /// Element type of an array parameter, or `None` if the column is not an array.
+    pub(crate) fn slice_elem(&self) -> Option<SliceElemType> {
+        match self.dim {
+            0 => None,
+            1 => Some(SliceElemType {
+                owned: self.rs_type.owned().clone(),
+                borrowed: self.rs_type.slice().clone(),
+            }),
+            // The borrowed element of a nested array is `Vec<..>` itself
+            dim => {
+                let owned = wrap_vec(self.rs_type.owned().clone(), dim - 1);
+                Some(SliceElemType {
+                    borrowed: owned.clone(),
+                    owned,
+                })
             }
         }
     }
+
+    /// Type of the field in the parameter struct.
+    ///
+    /// The element type of an array column is `slice_elem` (e.g. a generic parameter).
+    /// It is ignored for non-array columns.
+    pub(crate) fn to_param_type(
+        &self,
+        lifetime: &syn::Lifetime,
+        slice_elem: &syn::Type,
+    ) -> syn::Type {
+        let base: syn::Type = if self.is_array() {
+            syn::parse_quote! { [#slice_elem] }
+        } else {
+            self.rs_type.slice().clone()
+        };
+
+        let borrowed: syn::Type = if self.need_lifetime() {
+            syn::parse_quote! { &#lifetime #base }
+        } else {
+            base
+        };
+
+        if self.optional {
+            syn::parse_quote! { Option<#borrowed> }
+        } else {
+            borrowed
+        }
+    }
+}
+
+/// Element type of an array parameter.
+///
+/// A slice parameter accepts elements of either form, i.e. both `&[owned]` and `&[&borrowed]`.
+pub(crate) struct SliceElemType {
+    /// Owned type, i.e. `rs_type` in the config
+    pub(crate) owned: syn::Type,
+    /// Type accepted as `&borrowed`, i.e. `rs_slice` (or `rs_type` if not set) in the config
+    pub(crate) borrowed: syn::Type,
+}
+
+/// Wrap `ty` with `Vec` `depth` times
+fn wrap_vec(ty: syn::Type, depth: usize) -> syn::Type {
+    (0..depth).fold(ty, |inner, _| syn::parse_quote! { Vec<#inner> })
 }
 
 pub trait TypeMapper {
@@ -712,6 +732,11 @@ impl Query {
         })
     }
 
+    /// Whether the query has any array (slice) parameter
+    pub(crate) fn has_slice_param(&self) -> bool {
+        self.fields.iter().any(|f| f.typ.is_array())
+    }
+
     pub(crate) fn query_str(&self) -> proc_macro2::TokenStream {
         match self.annotation {
             Annotation::CopyFrom => {
@@ -852,6 +877,92 @@ mod tests {
             unsigned: false,
             array_dims: 0,
         }
+    }
+
+    fn col_type(
+        owned: &str,
+        slice: Option<&str>,
+        copy_cheap: bool,
+        dim: usize,
+        optional: bool,
+    ) -> RsColType {
+        RsColType {
+            rs_type: RsType::new(
+                syn::parse_str(owned).unwrap(),
+                slice.map(|s| syn::parse_str(s).unwrap()),
+                copy_cheap,
+            ),
+            dim,
+            optional,
+        }
+    }
+
+    /// Normalize spacing of type tokens by round-tripping through syn
+    fn normalized(ty: &str) -> String {
+        syn::parse_str::<syn::Type>(ty)
+            .unwrap()
+            .to_token_stream()
+            .to_string()
+    }
+
+    fn assert_type(actual: &syn::Type, expected: &str) {
+        assert_eq!(actual.to_token_stream().to_string(), normalized(expected));
+    }
+
+    #[test]
+    fn test_col_type_scalar() {
+        let lifetime: syn::Lifetime = syn::parse_quote! { 'a };
+        let generic: syn::Type = syn::parse_quote! { __T };
+
+        let int = col_type("i64", None, true, 0, false);
+        assert_type(&int.to_param_type(&lifetime, &generic), "i64");
+        assert_type(&int.to_row_type(), "i64");
+        assert!(int.slice_elem().is_none());
+
+        let text = col_type("String", Some("str"), false, 0, true);
+        assert_type(&text.to_param_type(&lifetime, &generic), "Option<&'a str>");
+        assert_type(&text.to_row_type(), "Option<String>");
+    }
+
+    #[test]
+    fn test_col_type_slice_type_is_not_array() {
+        // `bytea` is passed as `&[u8]`, but it is not an array parameter
+        let lifetime: syn::Lifetime = syn::parse_quote! { 'a };
+        let generic: syn::Type = syn::parse_quote! { __T };
+
+        let bytea = col_type("Vec<u8>", Some("[u8]"), false, 0, false);
+        assert!(bytea.slice_elem().is_none());
+        assert_type(&bytea.to_param_type(&lifetime, &generic), "&'a [u8]");
+    }
+
+    #[test]
+    fn test_col_type_array() {
+        let lifetime: syn::Lifetime = syn::parse_quote! { 'a };
+        let generic: syn::Type = syn::parse_quote! { __T };
+
+        let array = col_type("i64", None, true, 1, false);
+        let elem = array.slice_elem().unwrap();
+        assert_type(&elem.owned, "i64");
+        assert_type(&elem.borrowed, "i64");
+        assert_type(&array.to_param_type(&lifetime, &generic), "&'a [__T]");
+        assert_type(&array.to_row_type(), "Vec<i64>");
+
+        // `rs_slice` is used as the borrowed element type
+        let text_array = col_type("String", Some("str"), false, 1, false);
+        let elem = text_array.slice_elem().unwrap();
+        assert_type(&elem.owned, "String");
+        assert_type(&elem.borrowed, "str");
+
+        // the borrowed element of a nested array is `Vec<..>` itself
+        let nested = col_type("String", Some("str"), false, 2, true);
+        let elem = nested.slice_elem().unwrap();
+        assert_type(&elem.owned, "Vec<String>");
+        assert_type(&elem.borrowed, "Vec<String>");
+        assert_type(
+            &nested.to_param_type(&lifetime, &generic),
+            "Option<&'a [__T]>",
+        );
+        assert_type(&nested.to_row_type(), "Option<Vec<Vec<String>>>");
     }
 
     #[test]
