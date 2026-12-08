@@ -266,20 +266,17 @@ impl RsColType {
 
     /// Type of the field in the parameter struct.
     ///
-    /// For an array column, `slice_elem` replaces the element type of the slice
-    /// (e.g. with a generic parameter). It defaults to the owned element type
-    /// and is ignored for non-array columns.
+    /// The element type of an array column is `slice_elem` (e.g. a generic parameter).
+    /// It is ignored for non-array columns.
     pub(crate) fn to_param_type(
         &self,
         lifetime: &syn::Lifetime,
-        slice_elem: Option<&syn::Type>,
+        slice_elem: &syn::Type,
     ) -> syn::Type {
-        let base: syn::Type = match self.slice_elem() {
-            Some(concrete) => {
-                let elem = slice_elem.unwrap_or(&concrete.owned);
-                syn::parse_quote! { [#elem] }
-            }
-            None => self.rs_type.slice().clone(),
+        let base: syn::Type = if self.is_array() {
+            syn::parse_quote! { [#slice_elem] }
+        } else {
+            self.rs_type.slice().clone()
         };
 
         let borrowed: syn::Type = if self.need_lifetime() {
@@ -299,7 +296,6 @@ impl RsColType {
 /// Element type of an array parameter.
 ///
 /// A slice parameter accepts elements of either form, i.e. both `&[owned]` and `&[&borrowed]`.
-#[derive(Clone)]
 pub(crate) struct SliceElemType {
     /// Owned type, i.e. `rs_type` in the config
     pub(crate) owned: syn::Type,
@@ -919,12 +915,12 @@ mod tests {
         let generic: syn::Type = syn::parse_quote! { __T };
 
         let int = col_type("i64", None, true, 0, false);
-        assert_type(&int.to_param_type(&lifetime, Some(&generic)), "i64");
+        assert_type(&int.to_param_type(&lifetime, &generic), "i64");
         assert_type(&int.to_row_type(), "i64");
         assert!(int.slice_elem().is_none());
 
         let text = col_type("String", Some("str"), false, 0, true);
-        assert_type(&text.to_param_type(&lifetime, None), "Option<&'a str>");
+        assert_type(&text.to_param_type(&lifetime, &generic), "Option<&'a str>");
         assert_type(&text.to_row_type(), "Option<String>");
     }
 
@@ -936,7 +932,7 @@ mod tests {
 
         let bytea = col_type("Vec<u8>", Some("[u8]"), false, 0, false);
         assert!(bytea.slice_elem().is_none());
-        assert_type(&bytea.to_param_type(&lifetime, Some(&generic)), "&'a [u8]");
+        assert_type(&bytea.to_param_type(&lifetime, &generic), "&'a [u8]");
     }
 
     #[test]
@@ -948,8 +944,7 @@ mod tests {
         let elem = array.slice_elem().unwrap();
         assert_type(&elem.owned, "i64");
         assert_type(&elem.borrowed, "i64");
-        assert_type(&array.to_param_type(&lifetime, None), "&'a [i64]");
-        assert_type(&array.to_param_type(&lifetime, Some(&generic)), "&'a [__T]");
+        assert_type(&array.to_param_type(&lifetime, &generic), "&'a [__T]");
         assert_type(&array.to_row_type(), "Vec<i64>");
 
         // `rs_slice` is used as the borrowed element type
@@ -957,7 +952,6 @@ mod tests {
         let elem = text_array.slice_elem().unwrap();
         assert_type(&elem.owned, "String");
         assert_type(&elem.borrowed, "str");
-        assert_type(&text_array.to_param_type(&lifetime, None), "&'a [String]");
 
         // an element of a nested array is `Vec<..>`, which has no `rs_slice`
         let nested = col_type("String", Some("str"), false, 2, true);
@@ -965,11 +959,7 @@ mod tests {
         assert_type(&elem.owned, "Vec<String>");
         assert_type(&elem.borrowed, "Vec<String>");
         assert_type(
-            &nested.to_param_type(&lifetime, None),
-            "Option<&'a [Vec<String>]>",
-        );
-        assert_type(
-            &nested.to_param_type(&lifetime, Some(&generic)),
+            &nested.to_param_type(&lifetime, &generic),
             "Option<&'a [__T]>",
         );
         assert_type(&nested.to_row_type(), "Option<Vec<Vec<String>>>");

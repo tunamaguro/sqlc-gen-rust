@@ -115,11 +115,6 @@ fn make_return_row(row: &query::ReturningRows) -> proc_macro2::TokenStream {
     }
 }
 
-/// `#ident` as a type
-fn ident_type(ident: &syn::Ident) -> syn::Type {
-    syn::parse_quote! { #ident }
-}
-
 /// Tuple type of `elems`. A single element tuple keeps its trailing comma, e.g. `(T,)`.
 fn tuple_type(elems: impl IntoIterator<Item = syn::Type>) -> syn::Type {
     let mut elems: syn::punctuated::Punctuated<syn::Type, syn::Token![,]> =
@@ -132,11 +127,6 @@ fn tuple_type(elems: impl IntoIterator<Item = syn::Type>) -> syn::Type {
         paren_token: Default::default(),
         elems,
     })
-}
-
-/// `()`
-fn unit_type() -> syn::Type {
-    tuple_type([])
 }
 
 fn make_generics(
@@ -169,6 +159,8 @@ struct ParamField<'a> {
     /// Prefixed with `__` so that it never shadows user-defined types
     /// (e.g. an enum `Status` for a field `status`).
     generic: syn::Ident,
+    /// Element type if this is a slice parameter
+    slice_elem: Option<query::SliceElemType>,
 }
 
 impl<'a> ParamField<'a> {
@@ -177,40 +169,33 @@ impl<'a> ParamField<'a> {
         Self {
             field,
             generic: quote::format_ident!("__{}", pascal),
+            slice_elem: field.typ.slice_elem(),
         }
     }
 
-    fn name(&self) -> &syn::Ident {
-        &self.field.name
-    }
-
     fn generic_type(&self) -> syn::Type {
-        ident_type(&self.generic)
+        let generic = &self.generic;
+        syn::parse_quote! { #generic }
     }
 
     /// Type of this field in the query struct.
     /// The element type of a slice parameter is the generic parameter, e.g. `&'a [__Ids]`.
     fn ty(&self, lifetime: &syn::Lifetime) -> syn::Type {
-        self.field
-            .typ
-            .to_param_type(lifetime, Some(&self.generic_type()))
+        self.field.typ.to_param_type(lifetime, &self.generic_type())
     }
 
     /// Bounded generic parameter for a slice element: `__Tags: SliceElem<String, str>`
     fn slice_type_param(&self) -> Option<syn::TypeParam> {
-        let elem = self.field.typ.slice_elem()?;
-        let mut param = syn::TypeParam::from(self.generic.clone());
-        param.colon_token = Some(Default::default());
-        param.bounds.push(slice_elem::bound(&elem));
-        Some(param)
+        let generic = &self.generic;
+        let bound = slice_elem::bound(self.slice_elem.as_ref()?);
+        Some(syn::parse_quote! { #generic: #bound })
     }
 
     /// Generic parameter for a slice element with its default: `__Ids = i64`
     fn slice_type_param_with_default(&self) -> Option<syn::TypeParam> {
-        let elem = self.field.typ.slice_elem()?;
-        let mut param = syn::TypeParam::from(self.generic.clone());
-        param.default = Some((Default::default(), elem.owned));
-        Some(param)
+        let generic = &self.generic;
+        let owned = &self.slice_elem.as_ref()?.owned;
+        Some(syn::parse_quote! { #generic = #owned })
     }
 }
 
@@ -249,7 +234,7 @@ impl<'a> QueryAst<'a> {
             return false;
         }
 
-        self.fields().any(|f| f.typ.is_array())
+        self.query.has_slice_param()
     }
 
     fn struct_lifetime(&self) -> Option<&syn::Lifetime> {
@@ -272,11 +257,6 @@ impl<'a> QueryAst<'a> {
             self.struct_lifetime(),
             self.params.iter().filter_map(ParamField::slice_type_param),
         )
-    }
-
-    /// Generics of the impl block for the default slice element types: `<'a>`
-    fn default_impl_generics(&self) -> syn::Generics {
-        make_generics(self.struct_lifetime(), [])
     }
 
     /// Query struct generic over slice element types: `Query<'a, __Ids>`
@@ -310,7 +290,7 @@ impl<'a> QueryAst<'a> {
 
         let ident = &self.ident;
         [
-            (self.default_impl_generics(), default_items),
+            (make_generics(self.struct_lifetime(), []), default_items),
             (self.impl_generics(), generic_items),
         ]
         .into_iter()
@@ -344,7 +324,7 @@ impl<'a> QueryAst<'a> {
     fn make_builder_struct(&self) -> proc_macro2::TokenStream {
         let lifetime = &self.lifetime;
         let builder_ident = self.builder_ident();
-        let empty_state = tuple_type(self.params.iter().map(|_| unit_type()));
+        let empty_state = tuple_type(self.params.iter().map(|_| tuple_type([])));
         let empty_fields = self.params.iter().map(|_| quote::quote! { () });
 
         let builder_lifetime = self
@@ -401,19 +381,19 @@ impl<'a> QueryAst<'a> {
                     }))
                 };
                 let field_type = target.ty(lifetime);
-                let state_in = state(unit_type());
+                let state_in = state(tuple_type([]));
                 let state_out = state(field_type.clone());
 
                 let method_generics = make_generics(None, target.slice_type_param());
-                let name = target.name();
+                let name = &target.field.name;
                 let fields_in = self.params.iter().enumerate().map(|(idx, param)| {
                     if idx == target_idx {
                         quote::quote! { () }
                     } else {
-                        param.name().to_token_stream()
+                        param.field.name.to_token_stream()
                     }
                 });
-                let fields_out = self.params.iter().map(ParamField::name);
+                let fields_out = self.params.iter().map(|param| &param.field.name);
 
                 quote::quote! {
                     impl #impl_generics #builder_ident<#lifetime, #state_in> {
@@ -445,7 +425,11 @@ impl<'a> QueryAst<'a> {
         let (impl_generics, _, _) = generics.split_for_impl();
         let complete_state = tuple_type(self.params.iter().map(|param| param.ty(lifetime)));
         let self_type = self.self_type();
-        let field_list = self.params.iter().map(ParamField::name).collect::<Vec<_>>();
+        let field_list = self
+            .params
+            .iter()
+            .map(|param| &param.field.name)
+            .collect::<Vec<_>>();
 
         let construct = if self.need_expand_query() {
             let query_ident = quote::format_ident!("__query");
@@ -533,7 +517,7 @@ impl<'a> quote::ToTokens for QueryAst<'a> {
         } else {
             let generics = self.struct_generics();
             let fields = self.params.iter().map(|param| {
-                let name = param.name();
+                let name = &param.field.name;
                 let ty = param.ty(&self.lifetime);
                 quote::quote! {#name: #ty}
             });

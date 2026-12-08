@@ -44,11 +44,6 @@ fn trait_ident() -> syn::Ident {
     quote::format_ident!("SliceElem")
 }
 
-/// Name of the private module which holds the sealing trait
-fn sealed_mod_ident() -> syn::Ident {
-    quote::format_ident!("__sealed")
-}
-
 /// `SliceElem<#owned, #borrowed>`
 pub(crate) fn bound(elem: &SliceElemType) -> syn::TypeParamBound {
     let ident = trait_ident();
@@ -69,7 +64,8 @@ pub(crate) fn definitions(bounds: &Bounds, elems: &[SliceElemType]) -> Vec<syn::
     }
 
     let trait_ident = trait_ident();
-    let sealed = sealed_mod_ident();
+    // private module which holds the sealing trait
+    let sealed = quote::format_ident!("__sealed");
 
     let supertraits: Bounds = std::iter::once::<syn::TypeParamBound>(syn::parse_quote! {
         #sealed::Sealed<T, B>
