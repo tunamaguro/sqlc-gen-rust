@@ -34,7 +34,7 @@ mod tests {
         migrate_db(pool).await;
         seed_authors(pool).await;
 
-        // 0 ids → NULL branch
+        // 0 ids → empty set branch
         let authors = queries::ListAuthorsByIDs::builder()
             .ids::<i64>(&[])
             .build()
@@ -86,7 +86,7 @@ mod tests {
         migrate_db(pool).await;
         seed_authors(pool).await;
 
-        // both empty → NULL branch for both slices
+        // both empty → empty set branch for both slices
         let authors = queries::ListAuthorsByTwoIdLists::builder()
             .ids::<i64>(&[])
             .backup_ids::<i64>(&[])
@@ -128,7 +128,7 @@ mod tests {
         migrate_db(pool).await;
         seed_authors(pool).await;
 
-        // 0 ids → NULL branch
+        // 0 ids → empty set branch
         let authors = queries::ListAuthorsByIDsMixed::builder()
             .ids::<i64>(&[])
             .id(1)
@@ -139,6 +139,19 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(authors.len(), 0);
+
+        // 0 skip_ids → `NOT IN` an empty set excludes nothing
+        let ids = [1i64, 2i64, 3i64];
+        let authors = queries::ListAuthorsByIDsMixed::builder()
+            .ids(&ids)
+            .id(1)
+            .skip_ids::<i64>(&[])
+            .name("X")
+            .build()
+            .query_many(pool)
+            .await
+            .unwrap();
+        assert_eq!(authors.len(), 3);
 
         // 1 id, 1 skip_id
         let ids = [1i64];

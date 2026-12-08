@@ -149,6 +149,15 @@ enum DataBaseKind {
     Sqlite,
 }
 
+/// SQL that replaces an empty slice in `IN (...)`.
+///
+/// It is a subquery that returns no rows, so `x IN (...)` is always false
+/// and `x NOT IN (...)` is always true.
+/// A `NULL` literal would make both of them `NULL`, so `NOT IN` would match no rows.
+///
+/// `WHERE` without `FROM` needs MySQL 8.0+ / MariaDB 10.4+.
+const EMPTY_SLICE_SQL: &str = "SELECT NULL WHERE 1 = 0";
+
 /// A parameter of a query and the generic type parameter assigned to it
 struct ParamField<'a> {
     field: &'a query::ColumnField,
@@ -436,7 +445,7 @@ impl<'a> QueryAst<'a> {
                 quote::quote! {
                     let #query_ident = match #name.len(){
                         0 => {
-                            #query_ident.replace(#marker, "NULL")
+                            #query_ident.replace(#marker, #EMPTY_SLICE_SQL)
                         }
                         1 => {
                             #query_ident.replace(#marker, "?")

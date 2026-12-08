@@ -105,7 +105,7 @@ impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDsBuilder<'a, (&'a [__Ids],)>
         let (ids,) = self.fields;
         let __query = ListAuthorsByIDs::QUERY;
         let __query = match ids.len() {
-            0 => __query.replace("/*SLICE:ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
@@ -221,7 +221,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
         let (ids, backup_ids) = self.fields;
         let __query = ListAuthorsByTwoIdLists::QUERY;
         let __query = match ids.len() {
-            0 => __query.replace("/*SLICE:ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
@@ -231,7 +231,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
             }
         };
         let __query = match backup_ids.len() {
-            0 => __query.replace("/*SLICE:backup_ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:backup_ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:backup_ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
@@ -379,7 +379,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
         let (ids, id, skip_ids, name) = self.fields;
         let __query = ListAuthorsByIDsMixed::QUERY;
         let __query = match ids.len() {
-            0 => __query.replace("/*SLICE:ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
@@ -389,7 +389,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
             }
         };
         let __query = match skip_ids.len() {
-            0 => __query.replace("/*SLICE:skip_ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:skip_ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:skip_ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
@@ -466,7 +466,7 @@ impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDsBuilder<'a, (&'a [__Ids],
         let (ids,) = self.fields;
         let __query = DeleteAuthorsByIDs::QUERY;
         let __query = match ids.len() {
-            0 => __query.replace("/*SLICE:ids*/?", "NULL"),
+            0 => __query.replace("/*SLICE:ids*/?", "SELECT NULL WHERE 1 = 0"),
             1 => __query.replace("/*SLICE:ids*/?", "?"),
             n => {
                 let to = core::iter::once("?")
