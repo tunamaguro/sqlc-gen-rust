@@ -3,6 +3,25 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use tokio_postgres::types::ToSql;
+mod __sealed {
+    pub trait Sealed<T, B: ?Sized> {}
+    impl<T, B: ?Sized> Sealed<T, B> for T {}
+}
+/// Element type of slice parameters.
+///
+/// Implemented for the owned type `T` and the borrowed type `&B`, i.e. `rs_type` and `rs_slice`
+/// in the config. e.g. a slice parameter bounded by `SliceElem<String, str>` accepts both
+/// `&[String]` and `&[&str]`.
+pub trait SliceElem<T, B: ?Sized>:
+    __sealed::Sealed<T, B> + tokio_postgres::types::ToSql + Sync
+{
+}
+impl<T, B: ?Sized, E: __sealed::Sealed<T, B> + tokio_postgres::types::ToSql + Sync> SliceElem<T, B>
+    for E
+{
+}
+impl __sealed::Sealed<Status, Status> for &Status {}
+impl __sealed::Sealed<String, str> for &str {}
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
 #[postgres(name = "status")]
 pub enum Status {
@@ -233,8 +252,8 @@ pub struct CreateCityBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Slug> CreateCityBuilder<'a, ((), Slug)> {
-    pub fn name(self, name: &'a str) -> CreateCityBuilder<'a, (&'a str, Slug)> {
+impl<'a, __Slug> CreateCityBuilder<'a, ((), __Slug)> {
+    pub fn name(self, name: &'a str) -> CreateCityBuilder<'a, (&'a str, __Slug)> {
         let ((), slug) = self.fields;
         let _phantom = self._phantom;
         CreateCityBuilder {
@@ -243,8 +262,8 @@ impl<'a, Slug> CreateCityBuilder<'a, ((), Slug)> {
         }
     }
 }
-impl<'a, Name> CreateCityBuilder<'a, (Name, ())> {
-    pub fn slug(self, slug: &'a str) -> CreateCityBuilder<'a, (Name, &'a str)> {
+impl<'a, __Name> CreateCityBuilder<'a, (__Name, ())> {
+    pub fn slug(self, slug: &'a str) -> CreateCityBuilder<'a, (__Name, &'a str)> {
         let (name, ()) = self.fields;
         let _phantom = self._phantom;
         CreateCityBuilder {
@@ -301,8 +320,8 @@ pub struct UpdateCityNameBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Name> UpdateCityNameBuilder<'a, ((), Name)> {
-    pub fn slug(self, slug: &'a str) -> UpdateCityNameBuilder<'a, (&'a str, Name)> {
+impl<'a, __Name> UpdateCityNameBuilder<'a, ((), __Name)> {
+    pub fn slug(self, slug: &'a str) -> UpdateCityNameBuilder<'a, (&'a str, __Name)> {
         let ((), name) = self.fields;
         let _phantom = self._phantom;
         UpdateCityNameBuilder {
@@ -311,8 +330,8 @@ impl<'a, Name> UpdateCityNameBuilder<'a, ((), Name)> {
         }
     }
 }
-impl<'a, Slug> UpdateCityNameBuilder<'a, (Slug, ())> {
-    pub fn name(self, name: &'a str) -> UpdateCityNameBuilder<'a, (Slug, &'a str)> {
+impl<'a, __Slug> UpdateCityNameBuilder<'a, (__Slug, ())> {
+    pub fn name(self, name: &'a str) -> UpdateCityNameBuilder<'a, (__Slug, &'a str)> {
         let (slug, ()) = self.fields;
         let _phantom = self._phantom;
         UpdateCityNameBuilder {
@@ -562,8 +581,8 @@ pub struct GetVenueBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, City> GetVenueBuilder<'a, ((), City)> {
-    pub fn slug(self, slug: &'a str) -> GetVenueBuilder<'a, (&'a str, City)> {
+impl<'a, __City> GetVenueBuilder<'a, ((), __City)> {
+    pub fn slug(self, slug: &'a str) -> GetVenueBuilder<'a, (&'a str, __City)> {
         let ((), city) = self.fields;
         let _phantom = self._phantom;
         GetVenueBuilder {
@@ -572,8 +591,8 @@ impl<'a, City> GetVenueBuilder<'a, ((), City)> {
         }
     }
 }
-impl<'a, Slug> GetVenueBuilder<'a, (Slug, ())> {
-    pub fn city(self, city: &'a str) -> GetVenueBuilder<'a, (Slug, &'a str)> {
+impl<'a, __Slug> GetVenueBuilder<'a, (__Slug, ())> {
+    pub fn city(self, city: &'a str) -> GetVenueBuilder<'a, (__Slug, &'a str)> {
         let (slug, ()) = self.fields;
         let _phantom = self._phantom;
         GetVenueBuilder {
@@ -598,14 +617,14 @@ impl CreateVenueRow {
         })
     }
 }
-pub struct CreateVenue<'a> {
+pub struct CreateVenue<'a, __Statuses = Status, __Tags = String> {
     slug: &'a str,
     name: &'a str,
     city: &'a str,
     spotify_playlist: &'a str,
     status: Status,
-    statuses: Option<&'a [Status]>,
-    tags: Option<&'a [String]>,
+    statuses: Option<&'a [__Statuses]>,
+    tags: Option<&'a [__Tags]>,
 }
 impl<'a> CreateVenue<'a> {
     pub const QUERY: &'static str = r"INSERT INTO venue (
@@ -627,11 +646,17 @@ impl<'a> CreateVenue<'a> {
     $6,
     $7
 ) RETURNING id";
+}
+impl<'a, __Statuses: SliceElem<Status, Status>, __Tags: SliceElem<String, str>>
+    CreateVenue<'a, __Statuses, __Tags>
+{
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        CreateVenue::QUERY
     }
 }
-impl<'a> CreateVenue<'a> {
+impl<'a, __Statuses: SliceElem<Status, Status>, __Tags: SliceElem<String, str>>
+    CreateVenue<'a, __Statuses, __Tags>
+{
     pub async fn query_one(
         &self,
         client: &impl tokio_postgres::GenericClient,
@@ -681,14 +706,35 @@ pub struct CreateVenueBuilder<'a, Fields = ((), (), (), (), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Name, City, SpotifyPlaylist, Status, Statuses, Tags>
-    CreateVenueBuilder<'a, ((), Name, City, SpotifyPlaylist, Status, Statuses, Tags)>
+impl<'a, __Name, __City, __SpotifyPlaylist, __Status, __Statuses, __Tags>
+    CreateVenueBuilder<
+        'a,
+        (
+            (),
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    >
 {
     pub fn slug(
         self,
         slug: &'a str,
-    ) -> CreateVenueBuilder<'a, (&'a str, Name, City, SpotifyPlaylist, Status, Statuses, Tags)>
-    {
+    ) -> CreateVenueBuilder<
+        'a,
+        (
+            &'a str,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    > {
         let ((), name, city, spotify_playlist, status, statuses, tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -697,14 +743,35 @@ impl<'a, Name, City, SpotifyPlaylist, Status, Statuses, Tags>
         }
     }
 }
-impl<'a, Slug, City, SpotifyPlaylist, Status, Statuses, Tags>
-    CreateVenueBuilder<'a, (Slug, (), City, SpotifyPlaylist, Status, Statuses, Tags)>
+impl<'a, __Slug, __City, __SpotifyPlaylist, __Status, __Statuses, __Tags>
+    CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            (),
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    >
 {
     pub fn name(
         self,
         name: &'a str,
-    ) -> CreateVenueBuilder<'a, (Slug, &'a str, City, SpotifyPlaylist, Status, Statuses, Tags)>
-    {
+    ) -> CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            &'a str,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    > {
         let (slug, (), city, spotify_playlist, status, statuses, tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -713,14 +780,35 @@ impl<'a, Slug, City, SpotifyPlaylist, Status, Statuses, Tags>
         }
     }
 }
-impl<'a, Slug, Name, SpotifyPlaylist, Status, Statuses, Tags>
-    CreateVenueBuilder<'a, (Slug, Name, (), SpotifyPlaylist, Status, Statuses, Tags)>
+impl<'a, __Slug, __Name, __SpotifyPlaylist, __Status, __Statuses, __Tags>
+    CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            (),
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    >
 {
     pub fn city(
         self,
         city: &'a str,
-    ) -> CreateVenueBuilder<'a, (Slug, Name, &'a str, SpotifyPlaylist, Status, Statuses, Tags)>
-    {
+    ) -> CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            &'a str,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    > {
         let (slug, name, (), spotify_playlist, status, statuses, tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -729,13 +817,24 @@ impl<'a, Slug, Name, SpotifyPlaylist, Status, Statuses, Tags>
         }
     }
 }
-impl<'a, Slug, Name, City, Status, Statuses, Tags>
-    CreateVenueBuilder<'a, (Slug, Name, City, (), Status, Statuses, Tags)>
+impl<'a, __Slug, __Name, __City, __Status, __Statuses, __Tags>
+    CreateVenueBuilder<'a, (__Slug, __Name, __City, (), __Status, __Statuses, __Tags)>
 {
     pub fn spotify_playlist(
         self,
         spotify_playlist: &'a str,
-    ) -> CreateVenueBuilder<'a, (Slug, Name, City, &'a str, Status, Statuses, Tags)> {
+    ) -> CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            __City,
+            &'a str,
+            __Status,
+            __Statuses,
+            __Tags,
+        ),
+    > {
         let (slug, name, city, (), status, statuses, tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -744,13 +843,35 @@ impl<'a, Slug, Name, City, Status, Statuses, Tags>
         }
     }
 }
-impl<'a, Slug, Name, City, SpotifyPlaylist, Statuses, Tags>
-    CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, (), Statuses, Tags)>
+impl<'a, __Slug, __Name, __City, __SpotifyPlaylist, __Statuses, __Tags>
+    CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            (),
+            __Statuses,
+            __Tags,
+        ),
+    >
 {
     pub fn status(
         self,
         status: Status,
-    ) -> CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, Statuses, Tags)> {
+    ) -> CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            Status,
+            __Statuses,
+            __Tags,
+        ),
+    > {
         let (slug, name, city, spotify_playlist, (), statuses, tags) = self.fields;
         let _phantom = self._phantom;
         CreateVenueBuilder {
@@ -759,22 +880,33 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Statuses, Tags>
         }
     }
 }
-impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
-    CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, (), Tags)>
+impl<'a, __Slug, __Name, __City, __SpotifyPlaylist, __Status, __Tags>
+    CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            (),
+            __Tags,
+        ),
+    >
 {
-    pub fn statuses(
+    pub fn statuses<__Statuses: SliceElem<Status, Status>>(
         self,
-        statuses: Option<&'a [Status]>,
+        statuses: Option<&'a [__Statuses]>,
     ) -> CreateVenueBuilder<
         'a,
         (
-            Slug,
-            Name,
-            City,
-            SpotifyPlaylist,
-            Status,
-            Option<&'a [Status]>,
-            Tags,
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            Option<&'a [__Statuses]>,
+            __Tags,
         ),
     > {
         let (slug, name, city, spotify_playlist, status, (), tags) = self.fields;
@@ -785,22 +917,33 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Tags>
         }
     }
 }
-impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
-    CreateVenueBuilder<'a, (Slug, Name, City, SpotifyPlaylist, Status, Statuses, ())>
+impl<'a, __Slug, __Name, __City, __SpotifyPlaylist, __Status, __Statuses>
+    CreateVenueBuilder<
+        'a,
+        (
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            (),
+        ),
+    >
 {
-    pub fn tags(
+    pub fn tags<__Tags: SliceElem<String, str>>(
         self,
-        tags: Option<&'a [String]>,
+        tags: Option<&'a [__Tags]>,
     ) -> CreateVenueBuilder<
         'a,
         (
-            Slug,
-            Name,
-            City,
-            SpotifyPlaylist,
-            Status,
-            Statuses,
-            Option<&'a [String]>,
+            __Slug,
+            __Name,
+            __City,
+            __SpotifyPlaylist,
+            __Status,
+            __Statuses,
+            Option<&'a [__Tags]>,
         ),
     > {
         let (slug, name, city, spotify_playlist, status, statuses, ()) = self.fields;
@@ -811,7 +954,7 @@ impl<'a, Slug, Name, City, SpotifyPlaylist, Status, Statuses>
         }
     }
 }
-impl<'a>
+impl<'a, __Statuses: SliceElem<Status, Status>, __Tags: SliceElem<String, str>>
     CreateVenueBuilder<
         'a,
         (
@@ -820,12 +963,12 @@ impl<'a>
             &'a str,
             &'a str,
             Status,
-            Option<&'a [Status]>,
-            Option<&'a [String]>,
+            Option<&'a [__Statuses]>,
+            Option<&'a [__Tags]>,
         ),
     >
 {
-    pub fn build(self) -> CreateVenue<'a> {
+    pub fn build(self) -> CreateVenue<'a, __Statuses, __Tags> {
         let (slug, name, city, spotify_playlist, status, statuses, tags) = self.fields;
         CreateVenue {
             slug,
@@ -903,8 +1046,8 @@ pub struct UpdateVenueNameBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Name> UpdateVenueNameBuilder<'a, ((), Name)> {
-    pub fn slug(self, slug: &'a str) -> UpdateVenueNameBuilder<'a, (&'a str, Name)> {
+impl<'a, __Name> UpdateVenueNameBuilder<'a, ((), __Name)> {
+    pub fn slug(self, slug: &'a str) -> UpdateVenueNameBuilder<'a, (&'a str, __Name)> {
         let ((), name) = self.fields;
         let _phantom = self._phantom;
         UpdateVenueNameBuilder {
@@ -913,8 +1056,8 @@ impl<'a, Name> UpdateVenueNameBuilder<'a, ((), Name)> {
         }
     }
 }
-impl<'a, Slug> UpdateVenueNameBuilder<'a, (Slug, ())> {
-    pub fn name(self, name: &'a str) -> UpdateVenueNameBuilder<'a, (Slug, &'a str)> {
+impl<'a, __Slug> UpdateVenueNameBuilder<'a, (__Slug, ())> {
+    pub fn name(self, name: &'a str) -> UpdateVenueNameBuilder<'a, (__Slug, &'a str)> {
         let (slug, ()) = self.fields;
         let _phantom = self._phantom;
         UpdateVenueNameBuilder {

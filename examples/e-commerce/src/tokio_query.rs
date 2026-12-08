@@ -3,6 +3,24 @@
 //! sqlc-gen-rust version: v0.1.14
 
 use tokio_postgres::types::ToSql;
+mod __sealed {
+    pub trait Sealed<T, B: ?Sized> {}
+    impl<T, B: ?Sized> Sealed<T, B> for T {}
+}
+/// Element type of slice parameters.
+///
+/// Implemented for the owned type `T` and the borrowed type `&B`, i.e. `rs_type` and `rs_slice`
+/// in the config. e.g. a slice parameter bounded by `SliceElem<String, str>` accepts both
+/// `&[String]` and `&[&str]`.
+pub trait SliceElem<T, B: ?Sized>:
+    __sealed::Sealed<T, B> + tokio_postgres::types::ToSql + Sync
+{
+}
+impl<T, B: ?Sized, E: __sealed::Sealed<T, B> + tokio_postgres::types::ToSql + Sync> SliceElem<T, B>
+    for E
+{
+}
+impl __sealed::Sealed<i32, i32> for &i32 {}
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[derive(Debug, Clone, Copy, postgres_types::ToSql, postgres_types::FromSql)]
@@ -105,13 +123,13 @@ pub struct CreateUserBuilder<'a, Fields = ((), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Email, HashedPassword, FullName>
-    CreateUserBuilder<'a, ((), Email, HashedPassword, FullName)>
+impl<'a, __Email, __HashedPassword, __FullName>
+    CreateUserBuilder<'a, ((), __Email, __HashedPassword, __FullName)>
 {
     pub fn username(
         self,
         username: &'a str,
-    ) -> CreateUserBuilder<'a, (&'a str, Email, HashedPassword, FullName)> {
+    ) -> CreateUserBuilder<'a, (&'a str, __Email, __HashedPassword, __FullName)> {
         let ((), email, hashed_password, full_name) = self.fields;
         let _phantom = self._phantom;
         CreateUserBuilder {
@@ -120,13 +138,13 @@ impl<'a, Email, HashedPassword, FullName>
         }
     }
 }
-impl<'a, Username, HashedPassword, FullName>
-    CreateUserBuilder<'a, (Username, (), HashedPassword, FullName)>
+impl<'a, __Username, __HashedPassword, __FullName>
+    CreateUserBuilder<'a, (__Username, (), __HashedPassword, __FullName)>
 {
     pub fn email(
         self,
         email: &'a str,
-    ) -> CreateUserBuilder<'a, (Username, &'a str, HashedPassword, FullName)> {
+    ) -> CreateUserBuilder<'a, (__Username, &'a str, __HashedPassword, __FullName)> {
         let (username, (), hashed_password, full_name) = self.fields;
         let _phantom = self._phantom;
         CreateUserBuilder {
@@ -135,11 +153,13 @@ impl<'a, Username, HashedPassword, FullName>
         }
     }
 }
-impl<'a, Username, Email, FullName> CreateUserBuilder<'a, (Username, Email, (), FullName)> {
+impl<'a, __Username, __Email, __FullName>
+    CreateUserBuilder<'a, (__Username, __Email, (), __FullName)>
+{
     pub fn hashed_password(
         self,
         hashed_password: &'a str,
-    ) -> CreateUserBuilder<'a, (Username, Email, &'a str, FullName)> {
+    ) -> CreateUserBuilder<'a, (__Username, __Email, &'a str, __FullName)> {
         let (username, email, (), full_name) = self.fields;
         let _phantom = self._phantom;
         CreateUserBuilder {
@@ -148,13 +168,13 @@ impl<'a, Username, Email, FullName> CreateUserBuilder<'a, (Username, Email, (), 
         }
     }
 }
-impl<'a, Username, Email, HashedPassword>
-    CreateUserBuilder<'a, (Username, Email, HashedPassword, ())>
+impl<'a, __Username, __Email, __HashedPassword>
+    CreateUserBuilder<'a, (__Username, __Email, __HashedPassword, ())>
 {
     pub fn full_name(
         self,
         full_name: Option<&'a str>,
-    ) -> CreateUserBuilder<'a, (Username, Email, HashedPassword, Option<&'a str>)> {
+    ) -> CreateUserBuilder<'a, (__Username, __Email, __HashedPassword, Option<&'a str>)> {
         let (username, email, hashed_password, ()) = self.fields;
         let _phantom = self._phantom;
         CreateUserBuilder {
@@ -336,8 +356,8 @@ pub struct ListUsersBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Offset> ListUsersBuilder<'a, ((), Offset)> {
-    pub fn limit(self, limit: i32) -> ListUsersBuilder<'a, (i32, Offset)> {
+impl<'a, __Offset> ListUsersBuilder<'a, ((), __Offset)> {
+    pub fn limit(self, limit: i32) -> ListUsersBuilder<'a, (i32, __Offset)> {
         let ((), offset) = self.fields;
         let _phantom = self._phantom;
         ListUsersBuilder {
@@ -346,8 +366,8 @@ impl<'a, Offset> ListUsersBuilder<'a, ((), Offset)> {
         }
     }
 }
-impl<'a, Limit> ListUsersBuilder<'a, (Limit, ())> {
-    pub fn offset(self, offset: i32) -> ListUsersBuilder<'a, (Limit, i32)> {
+impl<'a, __Limit> ListUsersBuilder<'a, (__Limit, ())> {
+    pub fn offset(self, offset: i32) -> ListUsersBuilder<'a, (__Limit, i32)> {
         let (limit, ()) = self.fields;
         let _phantom = self._phantom;
         ListUsersBuilder {
@@ -456,13 +476,33 @@ pub struct CreateProductBuilder<'a, Fields = ((), (), (), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Name, Description, Price, StockQuantity, Attributes>
-    CreateProductBuilder<'a, ((), Name, Description, Price, StockQuantity, Attributes)>
+impl<'a, __Name, __Description, __Price, __StockQuantity, __Attributes>
+    CreateProductBuilder<
+        'a,
+        (
+            (),
+            __Name,
+            __Description,
+            __Price,
+            __StockQuantity,
+            __Attributes,
+        ),
+    >
 {
     pub fn category_id(
         self,
         category_id: i32,
-    ) -> CreateProductBuilder<'a, (i32, Name, Description, Price, StockQuantity, Attributes)> {
+    ) -> CreateProductBuilder<
+        'a,
+        (
+            i32,
+            __Name,
+            __Description,
+            __Price,
+            __StockQuantity,
+            __Attributes,
+        ),
+    > {
         let ((), name, description, price, stock_quantity, attributes) = self.fields;
         let _phantom = self._phantom;
         CreateProductBuilder {
@@ -478,16 +518,16 @@ impl<'a, Name, Description, Price, StockQuantity, Attributes>
         }
     }
 }
-impl<'a, CategoryId, Description, Price, StockQuantity, Attributes>
+impl<'a, __CategoryId, __Description, __Price, __StockQuantity, __Attributes>
     CreateProductBuilder<
         'a,
         (
-            CategoryId,
+            __CategoryId,
             (),
-            Description,
-            Price,
-            StockQuantity,
-            Attributes,
+            __Description,
+            __Price,
+            __StockQuantity,
+            __Attributes,
         ),
     >
 {
@@ -497,12 +537,12 @@ impl<'a, CategoryId, Description, Price, StockQuantity, Attributes>
     ) -> CreateProductBuilder<
         'a,
         (
-            CategoryId,
+            __CategoryId,
             &'a str,
-            Description,
-            Price,
-            StockQuantity,
-            Attributes,
+            __Description,
+            __Price,
+            __StockQuantity,
+            __Attributes,
         ),
     > {
         let (category_id, (), description, price, stock_quantity, attributes) = self.fields;
@@ -520,8 +560,18 @@ impl<'a, CategoryId, Description, Price, StockQuantity, Attributes>
         }
     }
 }
-impl<'a, CategoryId, Name, Price, StockQuantity, Attributes>
-    CreateProductBuilder<'a, (CategoryId, Name, (), Price, StockQuantity, Attributes)>
+impl<'a, __CategoryId, __Name, __Price, __StockQuantity, __Attributes>
+    CreateProductBuilder<
+        'a,
+        (
+            __CategoryId,
+            __Name,
+            (),
+            __Price,
+            __StockQuantity,
+            __Attributes,
+        ),
+    >
 {
     pub fn description(
         self,
@@ -529,12 +579,12 @@ impl<'a, CategoryId, Name, Price, StockQuantity, Attributes>
     ) -> CreateProductBuilder<
         'a,
         (
-            CategoryId,
-            Name,
+            __CategoryId,
+            __Name,
             Option<&'a str>,
-            Price,
-            StockQuantity,
-            Attributes,
+            __Price,
+            __StockQuantity,
+            __Attributes,
         ),
     > {
         let (category_id, name, (), price, stock_quantity, attributes) = self.fields;
@@ -552,8 +602,18 @@ impl<'a, CategoryId, Name, Price, StockQuantity, Attributes>
         }
     }
 }
-impl<'a, CategoryId, Name, Description, StockQuantity, Attributes>
-    CreateProductBuilder<'a, (CategoryId, Name, Description, (), StockQuantity, Attributes)>
+impl<'a, __CategoryId, __Name, __Description, __StockQuantity, __Attributes>
+    CreateProductBuilder<
+        'a,
+        (
+            __CategoryId,
+            __Name,
+            __Description,
+            (),
+            __StockQuantity,
+            __Attributes,
+        ),
+    >
 {
     pub fn price(
         self,
@@ -561,12 +621,12 @@ impl<'a, CategoryId, Name, Description, StockQuantity, Attributes>
     ) -> CreateProductBuilder<
         'a,
         (
-            CategoryId,
-            Name,
-            Description,
+            __CategoryId,
+            __Name,
+            __Description,
             i32,
-            StockQuantity,
-            Attributes,
+            __StockQuantity,
+            __Attributes,
         ),
     > {
         let (category_id, name, description, (), stock_quantity, attributes) = self.fields;
@@ -584,13 +644,33 @@ impl<'a, CategoryId, Name, Description, StockQuantity, Attributes>
         }
     }
 }
-impl<'a, CategoryId, Name, Description, Price, Attributes>
-    CreateProductBuilder<'a, (CategoryId, Name, Description, Price, (), Attributes)>
+impl<'a, __CategoryId, __Name, __Description, __Price, __Attributes>
+    CreateProductBuilder<
+        'a,
+        (
+            __CategoryId,
+            __Name,
+            __Description,
+            __Price,
+            (),
+            __Attributes,
+        ),
+    >
 {
     pub fn stock_quantity(
         self,
         stock_quantity: i32,
-    ) -> CreateProductBuilder<'a, (CategoryId, Name, Description, Price, i32, Attributes)> {
+    ) -> CreateProductBuilder<
+        'a,
+        (
+            __CategoryId,
+            __Name,
+            __Description,
+            __Price,
+            i32,
+            __Attributes,
+        ),
+    > {
         let (category_id, name, description, price, (), attributes) = self.fields;
         let _phantom = self._phantom;
         CreateProductBuilder {
@@ -606,8 +686,18 @@ impl<'a, CategoryId, Name, Description, Price, Attributes>
         }
     }
 }
-impl<'a, CategoryId, Name, Description, Price, StockQuantity>
-    CreateProductBuilder<'a, (CategoryId, Name, Description, Price, StockQuantity, ())>
+impl<'a, __CategoryId, __Name, __Description, __Price, __StockQuantity>
+    CreateProductBuilder<
+        'a,
+        (
+            __CategoryId,
+            __Name,
+            __Description,
+            __Price,
+            __StockQuantity,
+            (),
+        ),
+    >
 {
     pub fn attributes(
         self,
@@ -615,11 +705,11 @@ impl<'a, CategoryId, Name, Description, Price, StockQuantity>
     ) -> CreateProductBuilder<
         'a,
         (
-            CategoryId,
-            Name,
-            Description,
-            Price,
-            StockQuantity,
+            __CategoryId,
+            __Name,
+            __Description,
+            __Price,
+            __StockQuantity,
             Option<&'a serde_json::Value>,
         ),
     > {
@@ -799,11 +889,11 @@ impl SearchProductsRow {
         })
     }
 }
-pub struct SearchProducts<'a> {
+pub struct SearchProducts<'a, __CategoryIds = i32> {
     limit: i32,
     offset: i32,
     name: Option<&'a str>,
-    category_ids: &'a [i32],
+    category_ids: &'a [__CategoryIds],
     min_price: Option<i32>,
     max_price: Option<i32>,
 }
@@ -826,11 +916,13 @@ ORDER BY
     p.created_at DESC
 LIMIT $1
 OFFSET $2";
+}
+impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        SearchProducts::QUERY
     }
 }
-impl<'a> SearchProducts<'a> {
+impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
     pub async fn query_stream(
         &self,
         client: &impl tokio_postgres::GenericClient,
@@ -878,13 +970,14 @@ pub struct SearchProductsBuilder<'a, Fields = ((), (), (), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Offset, Name, CategoryIds, MinPrice, MaxPrice>
-    SearchProductsBuilder<'a, ((), Offset, Name, CategoryIds, MinPrice, MaxPrice)>
+impl<'a, __Offset, __Name, __CategoryIds, __MinPrice, __MaxPrice>
+    SearchProductsBuilder<'a, ((), __Offset, __Name, __CategoryIds, __MinPrice, __MaxPrice)>
 {
     pub fn limit(
         self,
         limit: i32,
-    ) -> SearchProductsBuilder<'a, (i32, Offset, Name, CategoryIds, MinPrice, MaxPrice)> {
+    ) -> SearchProductsBuilder<'a, (i32, __Offset, __Name, __CategoryIds, __MinPrice, __MaxPrice)>
+    {
         let ((), offset, name, category_ids, min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -893,13 +986,14 @@ impl<'a, Offset, Name, CategoryIds, MinPrice, MaxPrice>
         }
     }
 }
-impl<'a, Limit, Name, CategoryIds, MinPrice, MaxPrice>
-    SearchProductsBuilder<'a, (Limit, (), Name, CategoryIds, MinPrice, MaxPrice)>
+impl<'a, __Limit, __Name, __CategoryIds, __MinPrice, __MaxPrice>
+    SearchProductsBuilder<'a, (__Limit, (), __Name, __CategoryIds, __MinPrice, __MaxPrice)>
 {
     pub fn offset(
         self,
         offset: i32,
-    ) -> SearchProductsBuilder<'a, (Limit, i32, Name, CategoryIds, MinPrice, MaxPrice)> {
+    ) -> SearchProductsBuilder<'a, (__Limit, i32, __Name, __CategoryIds, __MinPrice, __MaxPrice)>
+    {
         let (limit, (), name, category_ids, min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -908,8 +1002,8 @@ impl<'a, Limit, Name, CategoryIds, MinPrice, MaxPrice>
         }
     }
 }
-impl<'a, Limit, Offset, CategoryIds, MinPrice, MaxPrice>
-    SearchProductsBuilder<'a, (Limit, Offset, (), CategoryIds, MinPrice, MaxPrice)>
+impl<'a, __Limit, __Offset, __CategoryIds, __MinPrice, __MaxPrice>
+    SearchProductsBuilder<'a, (__Limit, __Offset, (), __CategoryIds, __MinPrice, __MaxPrice)>
 {
     pub fn name(
         self,
@@ -917,12 +1011,12 @@ impl<'a, Limit, Offset, CategoryIds, MinPrice, MaxPrice>
     ) -> SearchProductsBuilder<
         'a,
         (
-            Limit,
-            Offset,
+            __Limit,
+            __Offset,
             Option<&'a str>,
-            CategoryIds,
-            MinPrice,
-            MaxPrice,
+            __CategoryIds,
+            __MinPrice,
+            __MaxPrice,
         ),
     > {
         let (limit, offset, (), category_ids, min_price, max_price) = self.fields;
@@ -933,13 +1027,23 @@ impl<'a, Limit, Offset, CategoryIds, MinPrice, MaxPrice>
         }
     }
 }
-impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
-    SearchProductsBuilder<'a, (Limit, Offset, Name, (), MinPrice, MaxPrice)>
+impl<'a, __Limit, __Offset, __Name, __MinPrice, __MaxPrice>
+    SearchProductsBuilder<'a, (__Limit, __Offset, __Name, (), __MinPrice, __MaxPrice)>
 {
-    pub fn category_ids(
+    pub fn category_ids<__CategoryIds: SliceElem<i32, i32>>(
         self,
-        category_ids: &'a [i32],
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, &'a [i32], MinPrice, MaxPrice)> {
+        category_ids: &'a [__CategoryIds],
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            __Limit,
+            __Offset,
+            __Name,
+            &'a [__CategoryIds],
+            __MinPrice,
+            __MaxPrice,
+        ),
+    > {
         let (limit, offset, name, (), min_price, max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -948,13 +1052,23 @@ impl<'a, Limit, Offset, Name, MinPrice, MaxPrice>
         }
     }
 }
-impl<'a, Limit, Offset, Name, CategoryIds, MaxPrice>
-    SearchProductsBuilder<'a, (Limit, Offset, Name, CategoryIds, (), MaxPrice)>
+impl<'a, __Limit, __Offset, __Name, __CategoryIds, __MaxPrice>
+    SearchProductsBuilder<'a, (__Limit, __Offset, __Name, __CategoryIds, (), __MaxPrice)>
 {
     pub fn min_price(
         self,
         min_price: Option<i32>,
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, CategoryIds, Option<i32>, MaxPrice)> {
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            __Limit,
+            __Offset,
+            __Name,
+            __CategoryIds,
+            Option<i32>,
+            __MaxPrice,
+        ),
+    > {
         let (limit, offset, name, category_ids, (), max_price) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -963,13 +1077,23 @@ impl<'a, Limit, Offset, Name, CategoryIds, MaxPrice>
         }
     }
 }
-impl<'a, Limit, Offset, Name, CategoryIds, MinPrice>
-    SearchProductsBuilder<'a, (Limit, Offset, Name, CategoryIds, MinPrice, ())>
+impl<'a, __Limit, __Offset, __Name, __CategoryIds, __MinPrice>
+    SearchProductsBuilder<'a, (__Limit, __Offset, __Name, __CategoryIds, __MinPrice, ())>
 {
     pub fn max_price(
         self,
         max_price: Option<i32>,
-    ) -> SearchProductsBuilder<'a, (Limit, Offset, Name, CategoryIds, MinPrice, Option<i32>)> {
+    ) -> SearchProductsBuilder<
+        'a,
+        (
+            __Limit,
+            __Offset,
+            __Name,
+            __CategoryIds,
+            __MinPrice,
+            Option<i32>,
+        ),
+    > {
         let (limit, offset, name, category_ids, min_price, ()) = self.fields;
         let _phantom = self._phantom;
         SearchProductsBuilder {
@@ -978,20 +1102,20 @@ impl<'a, Limit, Offset, Name, CategoryIds, MinPrice>
         }
     }
 }
-impl<'a>
+impl<'a, __CategoryIds: SliceElem<i32, i32>>
     SearchProductsBuilder<
         'a,
         (
             i32,
             i32,
             Option<&'a str>,
-            &'a [i32],
+            &'a [__CategoryIds],
             Option<i32>,
             Option<i32>,
         ),
     >
 {
-    pub fn build(self) -> SearchProducts<'a> {
+    pub fn build(self) -> SearchProducts<'a, __CategoryIds> {
         let (limit, offset, name, category_ids, min_price, max_price) = self.fields;
         SearchProducts {
             limit,
@@ -1143,8 +1267,8 @@ pub struct UpdateProductStockBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, AddQuantity> UpdateProductStockBuilder<'a, ((), AddQuantity)> {
-    pub fn id(self, id: uuid::Uuid) -> UpdateProductStockBuilder<'a, (uuid::Uuid, AddQuantity)> {
+impl<'a, __AddQuantity> UpdateProductStockBuilder<'a, ((), __AddQuantity)> {
+    pub fn id(self, id: uuid::Uuid) -> UpdateProductStockBuilder<'a, (uuid::Uuid, __AddQuantity)> {
         let ((), add_quantity) = self.fields;
         let _phantom = self._phantom;
         UpdateProductStockBuilder {
@@ -1153,8 +1277,8 @@ impl<'a, AddQuantity> UpdateProductStockBuilder<'a, ((), AddQuantity)> {
         }
     }
 }
-impl<'a, Id> UpdateProductStockBuilder<'a, (Id, ())> {
-    pub fn add_quantity(self, add_quantity: i32) -> UpdateProductStockBuilder<'a, (Id, i32)> {
+impl<'a, __Id> UpdateProductStockBuilder<'a, (__Id, ())> {
+    pub fn add_quantity(self, add_quantity: i32) -> UpdateProductStockBuilder<'a, (__Id, i32)> {
         let (id, ()) = self.fields;
         let _phantom = self._phantom;
         UpdateProductStockBuilder {
@@ -1243,11 +1367,11 @@ pub struct CreateOrderBuilder<'a, Fields = ((), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, Status, TotalAmount> CreateOrderBuilder<'a, ((), Status, TotalAmount)> {
+impl<'a, __Status, __TotalAmount> CreateOrderBuilder<'a, ((), __Status, __TotalAmount)> {
     pub fn user_id(
         self,
         user_id: uuid::Uuid,
-    ) -> CreateOrderBuilder<'a, (uuid::Uuid, Status, TotalAmount)> {
+    ) -> CreateOrderBuilder<'a, (uuid::Uuid, __Status, __TotalAmount)> {
         let ((), status, total_amount) = self.fields;
         let _phantom = self._phantom;
         CreateOrderBuilder {
@@ -1256,11 +1380,11 @@ impl<'a, Status, TotalAmount> CreateOrderBuilder<'a, ((), Status, TotalAmount)> 
         }
     }
 }
-impl<'a, UserId, TotalAmount> CreateOrderBuilder<'a, (UserId, (), TotalAmount)> {
+impl<'a, __UserId, __TotalAmount> CreateOrderBuilder<'a, (__UserId, (), __TotalAmount)> {
     pub fn status(
         self,
         status: OrderStatus,
-    ) -> CreateOrderBuilder<'a, (UserId, OrderStatus, TotalAmount)> {
+    ) -> CreateOrderBuilder<'a, (__UserId, OrderStatus, __TotalAmount)> {
         let (user_id, (), total_amount) = self.fields;
         let _phantom = self._phantom;
         CreateOrderBuilder {
@@ -1269,8 +1393,11 @@ impl<'a, UserId, TotalAmount> CreateOrderBuilder<'a, (UserId, (), TotalAmount)> 
         }
     }
 }
-impl<'a, UserId, Status> CreateOrderBuilder<'a, (UserId, Status, ())> {
-    pub fn total_amount(self, total_amount: i32) -> CreateOrderBuilder<'a, (UserId, Status, i32)> {
+impl<'a, __UserId, __Status> CreateOrderBuilder<'a, (__UserId, __Status, ())> {
+    pub fn total_amount(
+        self,
+        total_amount: i32,
+    ) -> CreateOrderBuilder<'a, (__UserId, __Status, i32)> {
         let (user_id, status, ()) = self.fields;
         let _phantom = self._phantom;
         CreateOrderBuilder {
@@ -1368,13 +1495,13 @@ pub struct CreateOrderItemBuilder<'a, Fields = ((), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, ProductId, Quantity, PriceAtPurchase>
-    CreateOrderItemBuilder<'a, ((), ProductId, Quantity, PriceAtPurchase)>
+impl<'a, __ProductId, __Quantity, __PriceAtPurchase>
+    CreateOrderItemBuilder<'a, ((), __ProductId, __Quantity, __PriceAtPurchase)>
 {
     pub fn order_id(
         self,
         order_id: i64,
-    ) -> CreateOrderItemBuilder<'a, (i64, ProductId, Quantity, PriceAtPurchase)> {
+    ) -> CreateOrderItemBuilder<'a, (i64, __ProductId, __Quantity, __PriceAtPurchase)> {
         let ((), product_id, quantity, price_at_purchase) = self.fields;
         let _phantom = self._phantom;
         CreateOrderItemBuilder {
@@ -1383,13 +1510,13 @@ impl<'a, ProductId, Quantity, PriceAtPurchase>
         }
     }
 }
-impl<'a, OrderId, Quantity, PriceAtPurchase>
-    CreateOrderItemBuilder<'a, (OrderId, (), Quantity, PriceAtPurchase)>
+impl<'a, __OrderId, __Quantity, __PriceAtPurchase>
+    CreateOrderItemBuilder<'a, (__OrderId, (), __Quantity, __PriceAtPurchase)>
 {
     pub fn product_id(
         self,
         product_id: uuid::Uuid,
-    ) -> CreateOrderItemBuilder<'a, (OrderId, uuid::Uuid, Quantity, PriceAtPurchase)> {
+    ) -> CreateOrderItemBuilder<'a, (__OrderId, uuid::Uuid, __Quantity, __PriceAtPurchase)> {
         let (order_id, (), quantity, price_at_purchase) = self.fields;
         let _phantom = self._phantom;
         CreateOrderItemBuilder {
@@ -1398,13 +1525,13 @@ impl<'a, OrderId, Quantity, PriceAtPurchase>
         }
     }
 }
-impl<'a, OrderId, ProductId, PriceAtPurchase>
-    CreateOrderItemBuilder<'a, (OrderId, ProductId, (), PriceAtPurchase)>
+impl<'a, __OrderId, __ProductId, __PriceAtPurchase>
+    CreateOrderItemBuilder<'a, (__OrderId, __ProductId, (), __PriceAtPurchase)>
 {
     pub fn quantity(
         self,
         quantity: i32,
-    ) -> CreateOrderItemBuilder<'a, (OrderId, ProductId, i32, PriceAtPurchase)> {
+    ) -> CreateOrderItemBuilder<'a, (__OrderId, __ProductId, i32, __PriceAtPurchase)> {
         let (order_id, product_id, (), price_at_purchase) = self.fields;
         let _phantom = self._phantom;
         CreateOrderItemBuilder {
@@ -1413,13 +1540,13 @@ impl<'a, OrderId, ProductId, PriceAtPurchase>
         }
     }
 }
-impl<'a, OrderId, ProductId, Quantity>
-    CreateOrderItemBuilder<'a, (OrderId, ProductId, Quantity, ())>
+impl<'a, __OrderId, __ProductId, __Quantity>
+    CreateOrderItemBuilder<'a, (__OrderId, __ProductId, __Quantity, ())>
 {
     pub fn price_at_purchase(
         self,
         price_at_purchase: i32,
-    ) -> CreateOrderItemBuilder<'a, (OrderId, ProductId, Quantity, i32)> {
+    ) -> CreateOrderItemBuilder<'a, (__OrderId, __ProductId, __Quantity, i32)> {
         let (order_id, product_id, quantity, ()) = self.fields;
         let _phantom = self._phantom;
         CreateOrderItemBuilder {
@@ -1703,11 +1830,13 @@ pub struct CreateReviewBuilder<'a, Fields = ((), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, ProductId, Rating, Comment> CreateReviewBuilder<'a, ((), ProductId, Rating, Comment)> {
+impl<'a, __ProductId, __Rating, __Comment>
+    CreateReviewBuilder<'a, ((), __ProductId, __Rating, __Comment)>
+{
     pub fn user_id(
         self,
         user_id: uuid::Uuid,
-    ) -> CreateReviewBuilder<'a, (uuid::Uuid, ProductId, Rating, Comment)> {
+    ) -> CreateReviewBuilder<'a, (uuid::Uuid, __ProductId, __Rating, __Comment)> {
         let ((), product_id, rating, comment) = self.fields;
         let _phantom = self._phantom;
         CreateReviewBuilder {
@@ -1716,11 +1845,13 @@ impl<'a, ProductId, Rating, Comment> CreateReviewBuilder<'a, ((), ProductId, Rat
         }
     }
 }
-impl<'a, UserId, Rating, Comment> CreateReviewBuilder<'a, (UserId, (), Rating, Comment)> {
+impl<'a, __UserId, __Rating, __Comment>
+    CreateReviewBuilder<'a, (__UserId, (), __Rating, __Comment)>
+{
     pub fn product_id(
         self,
         product_id: uuid::Uuid,
-    ) -> CreateReviewBuilder<'a, (UserId, uuid::Uuid, Rating, Comment)> {
+    ) -> CreateReviewBuilder<'a, (__UserId, uuid::Uuid, __Rating, __Comment)> {
         let (user_id, (), rating, comment) = self.fields;
         let _phantom = self._phantom;
         CreateReviewBuilder {
@@ -1729,8 +1860,13 @@ impl<'a, UserId, Rating, Comment> CreateReviewBuilder<'a, (UserId, (), Rating, C
         }
     }
 }
-impl<'a, UserId, ProductId, Comment> CreateReviewBuilder<'a, (UserId, ProductId, (), Comment)> {
-    pub fn rating(self, rating: i32) -> CreateReviewBuilder<'a, (UserId, ProductId, i32, Comment)> {
+impl<'a, __UserId, __ProductId, __Comment>
+    CreateReviewBuilder<'a, (__UserId, __ProductId, (), __Comment)>
+{
+    pub fn rating(
+        self,
+        rating: i32,
+    ) -> CreateReviewBuilder<'a, (__UserId, __ProductId, i32, __Comment)> {
         let (user_id, product_id, (), comment) = self.fields;
         let _phantom = self._phantom;
         CreateReviewBuilder {
@@ -1739,11 +1875,13 @@ impl<'a, UserId, ProductId, Comment> CreateReviewBuilder<'a, (UserId, ProductId,
         }
     }
 }
-impl<'a, UserId, ProductId, Rating> CreateReviewBuilder<'a, (UserId, ProductId, Rating, ())> {
+impl<'a, __UserId, __ProductId, __Rating>
+    CreateReviewBuilder<'a, (__UserId, __ProductId, __Rating, ())>
+{
     pub fn comment(
         self,
         comment: Option<&'a str>,
-    ) -> CreateReviewBuilder<'a, (UserId, ProductId, Rating, Option<&'a str>)> {
+    ) -> CreateReviewBuilder<'a, (__UserId, __ProductId, __Rating, Option<&'a str>)> {
         let (user_id, product_id, rating, ()) = self.fields;
         let _phantom = self._phantom;
         CreateReviewBuilder {

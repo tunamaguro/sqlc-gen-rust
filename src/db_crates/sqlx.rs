@@ -1,3 +1,5 @@
+use quote::ToTokens as _;
+
 use super::DbCrate;
 use crate::{
     query::{Annotation, DbEnum, Query, ReturningRows, RsType, SimpleTypeMap, TypeMapper},
@@ -259,7 +261,7 @@ impl Sqlx {
         let row_ident = row.struct_ident();
 
         let where_clause = row.fields.iter().map(|field| {
-           let field_typ = field.typ.to_row_tokens();
+           let field_typ = field.typ.to_row_type();
             quote::quote! {#field_typ: sqlx::Decode<'r, <R as sqlx::Row>::Database> + sqlx::Type<<R as sqlx::Row>::Database>}
         });
 
@@ -519,6 +521,19 @@ impl DbCrate for Sqlx {
         map
     }
 
+    /// Postgres binds `&[T]` as a single array parameter, which requires `T: PgHasArrayType`.
+    /// MySQL and SQLite bind each element of an expanded `sqlc.slice`.
+    fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
+        let database = self.database_ident();
+        let mut bounds: crate::db_crates::slice_elem::Bounds = syn::parse_quote! {
+            for<'q> sqlx::Encode<'q, #database> + sqlx::Type<#database>
+        };
+        if let Sqlx::Postgres = self {
+            bounds.push(syn::parse_quote! { sqlx::postgres::PgHasArrayType });
+        }
+        bounds
+    }
+
     fn init(&self) -> proc_macro2::TokenStream {
         match self {
             Sqlx::Postgres => {
@@ -562,9 +577,10 @@ impl DbCrate for Sqlx {
 
     fn generate_query(&self, row: &ReturningRows, query: &Query) -> proc_macro2::TokenStream {
         let query_ast = super::QueryAst::new(query, (*self).into());
-        let struct_ident = &query_ast.ident;
 
-        let query_fns = {
+        // Associated functions without `self` and methods go to separate impl blocks.
+        // See `QueryAst::impl_blocks`.
+        let (constructor_fns, method_fns) = {
             let database_ident = self.database_ident();
             let row_ident = row.struct_ident();
 
@@ -576,7 +592,7 @@ impl DbCrate for Sqlx {
             let query_str = if query_ast.need_expand_query() {
                 quote::quote! {sqlx::AssertSqlSafe(self.__query)}
             } else {
-                quote::quote! {Self::QUERY}
+                query_ast.query_const().to_token_stream()
             };
 
             let query_bind = self.query_bind(query, quote::format_ident!("q"));
@@ -675,22 +691,6 @@ impl DbCrate for Sqlx {
                     let constraint = CopyDataSink::generic_constraint();
 
                     quote::quote! {
-                        pub async fn copy_in<PgCopy>(
-                            conn: &PgCopy,
-                        ) -> Result<CopyDataSink<sqlx::pool::PoolConnection<#database_ident>>, sqlx::Error>
-                        where
-                            PgCopy: sqlx::postgres::PgPoolCopyExt,
-                        {
-                            let copy_in = conn.copy_in_raw(Self::QUERY).await?;
-                            Ok(CopyDataSink::new(copy_in))
-                        }
-                        pub async fn copy_in_tx(
-                            conn: &mut sqlx::postgres::PgConnection,
-                        ) -> Result<CopyDataSink<&mut sqlx::postgres::PgConnection>, sqlx::Error> {
-                            let copy_in = conn.copy_in_raw(Self::QUERY).await?;
-                            Ok(CopyDataSink::new(copy_in))
-                        }
-
                         pub async fn write<C: #constraint>(&self, sink: &mut #sink_ident<C>) -> Result<(), #sink_error> {
                             sink.insert_row();
                             #(#add_row)*
@@ -704,25 +704,36 @@ impl DbCrate for Sqlx {
                 }
             };
 
-            quote::quote! {
+            let constructor_fns = match (self, query.annotation) {
+                (Sqlx::Postgres, Annotation::CopyFrom) => quote::quote! {
+                    pub async fn copy_in<PgCopy>(
+                        conn: &PgCopy,
+                    ) -> Result<CopyDataSink<sqlx::pool::PoolConnection<#database_ident>>, sqlx::Error>
+                    where
+                        PgCopy: sqlx::postgres::PgPoolCopyExt,
+                    {
+                        let copy_in = conn.copy_in_raw(Self::QUERY).await?;
+                        Ok(CopyDataSink::new(copy_in))
+                    }
+                    pub async fn copy_in_tx(
+                        conn: &mut sqlx::postgres::PgConnection,
+                    ) -> Result<CopyDataSink<&mut sqlx::postgres::PgConnection>, sqlx::Error> {
+                        let copy_in = conn.copy_in_raw(Self::QUERY).await?;
+                        Ok(CopyDataSink::new(copy_in))
+                    }
+                },
+                _ => quote::quote! {},
+            };
+
+            let method_fns = quote::quote! {
                 #prepare_fn
                 #query_as_fn
                 #fn_tt
-            }
-        };
-        let fetch_tt = {
-            let ast_lifetime = &query_ast.lifetime;
-            let imp_ident = if query_ast.need_lifetime() {
-                quote::quote! {<#ast_lifetime> #struct_ident<#ast_lifetime>}
-            } else {
-                quote::quote! {#struct_ident}
             };
-            quote::quote! {
-                impl #imp_ident {
-                    #query_fns
-                }
-            }
+            (constructor_fns, method_fns)
         };
+        let fetch_impls = query_ast.impl_blocks(constructor_fns, method_fns);
+        let fetch_tt = quote::quote! { #(#fetch_impls)* };
 
         let returning_row = query
             .annotation

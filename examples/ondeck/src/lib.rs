@@ -38,16 +38,18 @@ mod tests {
             .unwrap();
 
         // Create venue
-        let tags = vec!["rock".to_string(), "punk".to_string()];
+        // `text[]` accepts `&[&str]` as well as `&[String]`
+        let tags = ["rock", "punk"];
         let statuses = vec![Status::Open, Status::Closed];
+        // setters can be called in any order
         let create_venue = CreateVenue::builder()
             .slug("the-fillmore")
             .name("The Fillmore")
             .city(&city.slug)
             .spotify_playlist("spotify:uri")
-            .status(Status::Open)
             .statuses(Some(&statuses))
             .tags(Some(&tags))
+            .status(Status::Open)
             .build();
 
         let venue_id = create_venue.query_one(client).await.unwrap().id;

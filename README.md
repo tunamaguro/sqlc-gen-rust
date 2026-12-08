@@ -156,6 +156,32 @@ See below for examples with other supported crates.
 | `sqlc.narg` | ✅ |
 | `sqlc.slice` | ✅ |
 
+### Array and `sqlc.slice` parameters
+
+Elements of array parameters (PostgreSQL arrays and `sqlc.slice`) can be passed either as the owned type (`rs_type`) or as a reference to the borrowed type (`rs_slice`, or `rs_type` if it is not set). See [`overrides`](#overrides) for these options.
+
+| Column type | Accepted arguments |
+| ----------- | ------------------------- |
+| `text[]` | `&[String]`, `&[&str]` |
+| `bigint[]` | `&[i64]`, `&[&i64]` |
+
+```rust
+let names: Vec<String> = vec!["Alice".into(), "Bob".into()];
+let query = ListAuthorsByNames::builder().names(&names).build();
+let query = ListAuthorsByNames::builder().names(&["Alice", "Bob"]).build();
+```
+
+The query struct is generic over the element type, e.g. `ListAuthorsByNames<'a, __Names = String>`, and the generated `SliceElem` trait restricts it to the types above.
+Since the element type is inferred from the argument, an empty slice literal or `None` needs a type annotation.
+
+```rust
+let query = ListAuthorsByIDs::builder().ids::<i64>(&[]).build();
+let query = CreateVenue::builder()
+    // ...
+    .tags::<String>(None)
+    .build();
+```
+
 ## Options
 
 ### `db_crate`

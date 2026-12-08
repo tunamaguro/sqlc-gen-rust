@@ -65,6 +65,33 @@ impl<C: std::ops::DerefMut<Target = sqlx::PgConnection>> CopyDataSink<C> {
         Ok(())
     }
 }
+mod __sealed {
+    pub trait Sealed<T, B: ?Sized> {}
+    impl<T, B: ?Sized> Sealed<T, B> for T {}
+}
+/// Element type of slice parameters.
+///
+/// Implemented for the owned type `T` and the borrowed type `&B`, i.e. `rs_type` and `rs_slice`
+/// in the config. e.g. a slice parameter bounded by `SliceElem<String, str>` accepts both
+/// `&[String]` and `&[&str]`.
+pub trait SliceElem<T, B: ?Sized>:
+    __sealed::Sealed<T, B>
+    + for<'q> sqlx::Encode<'q, sqlx::Postgres>
+    + sqlx::Type<sqlx::Postgres>
+    + sqlx::postgres::PgHasArrayType
+{
+}
+impl<
+    T,
+    B: ?Sized,
+    E: __sealed::Sealed<T, B>
+        + for<'q> sqlx::Encode<'q, sqlx::Postgres>
+        + sqlx::Type<sqlx::Postgres>
+        + sqlx::postgres::PgHasArrayType,
+> SliceElem<T, B> for E
+{
+}
+impl __sealed::Sealed<i64, i64> for &i64 {}
 pub struct ListAuthorsByIDsRow {
     pub id: i64,
     pub name: String,
@@ -83,24 +110,26 @@ where
         })
     }
 }
-pub struct ListAuthorsByIDs<'a> {
-    ids: &'a [i64],
+pub struct ListAuthorsByIDs<'a, __Ids = i64> {
+    ids: &'a [__Ids],
 }
 impl<'a> ListAuthorsByIDs<'a> {
     pub const QUERY: &'static str = r"SELECT id, name
 FROM authors
 WHERE id = ANY($1::bigint[])
 ORDER BY id";
+}
+impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDs<'a, __Ids> {
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        ListAuthorsByIDs::QUERY
     }
 }
-impl<'a> ListAuthorsByIDs<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDs<'a, __Ids> {
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
     {
-        let q = sqlx::query(Self::QUERY);
+        let q = sqlx::query(ListAuthorsByIDs::QUERY);
         let q = q.bind(self.ids);
         q
     }
@@ -112,7 +141,7 @@ impl<'a> ListAuthorsByIDs<'a> {
         ListAuthorsByIDsRow,
         <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(Self::QUERY);
+        let q = sqlx::query_as(ListAuthorsByIDs::QUERY);
         let q = q.bind(self.ids);
         q
     }
@@ -139,7 +168,10 @@ pub struct ListAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids<__Ids: SliceElem<i64, i64>>(
+        self,
+        ids: &'a [__Ids],
+    ) -> ListAuthorsByIDsBuilder<'a, (&'a [__Ids],)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsBuilder {
@@ -148,8 +180,8 @@ impl<'a> ListAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> ListAuthorsByIDsBuilder<'a, (&'a [i64],)> {
-    pub fn build(self) -> ListAuthorsByIDs<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDsBuilder<'a, (&'a [__Ids],)> {
+    pub fn build(self) -> ListAuthorsByIDs<'a, __Ids> {
         let (ids,) = self.fields;
         ListAuthorsByIDs { ids }
     }
@@ -172,9 +204,9 @@ where
         })
     }
 }
-pub struct ListAuthorsByTwoIdLists<'a> {
-    ids: &'a [i64],
-    backup_ids: &'a [i64],
+pub struct ListAuthorsByTwoIdLists<'a, __Ids = i64, __BackupIds = i64> {
+    ids: &'a [__Ids],
+    backup_ids: &'a [__BackupIds],
 }
 impl<'a> ListAuthorsByTwoIdLists<'a> {
     pub const QUERY: &'static str = r"SELECT id, name
@@ -182,16 +214,22 @@ FROM authors
 WHERE id = ANY($1::bigint[])
    OR id = ANY($2::bigint[])
 ORDER BY id";
+}
+impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
+    ListAuthorsByTwoIdLists<'a, __Ids, __BackupIds>
+{
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        ListAuthorsByTwoIdLists::QUERY
     }
 }
-impl<'a> ListAuthorsByTwoIdLists<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
+    ListAuthorsByTwoIdLists<'a, __Ids, __BackupIds>
+{
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
     {
-        let q = sqlx::query(Self::QUERY);
+        let q = sqlx::query(ListAuthorsByTwoIdLists::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.backup_ids);
         q
@@ -204,7 +242,7 @@ impl<'a> ListAuthorsByTwoIdLists<'a> {
         ListAuthorsByTwoIdListsRow,
         <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(Self::QUERY);
+        let q = sqlx::query_as(ListAuthorsByTwoIdLists::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.backup_ids);
         q
@@ -231,8 +269,11 @@ pub struct ListAuthorsByTwoIdListsBuilder<'a, Fields = ((), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
-    pub fn ids(self, ids: &'a [i64]) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], BackupIds)> {
+impl<'a, __BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), __BackupIds)> {
+    pub fn ids<__Ids: SliceElem<i64, i64>>(
+        self,
+        ids: &'a [__Ids],
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (&'a [__Ids], __BackupIds)> {
         let ((), backup_ids) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -241,11 +282,11 @@ impl<'a, BackupIds> ListAuthorsByTwoIdListsBuilder<'a, ((), BackupIds)> {
         }
     }
 }
-impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
-    pub fn backup_ids(
+impl<'a, __Ids> ListAuthorsByTwoIdListsBuilder<'a, (__Ids, ())> {
+    pub fn backup_ids<__BackupIds: SliceElem<i64, i64>>(
         self,
-        backup_ids: &'a [i64],
-    ) -> ListAuthorsByTwoIdListsBuilder<'a, (Ids, &'a [i64])> {
+        backup_ids: &'a [__BackupIds],
+    ) -> ListAuthorsByTwoIdListsBuilder<'a, (__Ids, &'a [__BackupIds])> {
         let (ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByTwoIdListsBuilder {
@@ -254,8 +295,10 @@ impl<'a, Ids> ListAuthorsByTwoIdListsBuilder<'a, (Ids, ())> {
         }
     }
 }
-impl<'a> ListAuthorsByTwoIdListsBuilder<'a, (&'a [i64], &'a [i64])> {
-    pub fn build(self) -> ListAuthorsByTwoIdLists<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
+    ListAuthorsByTwoIdListsBuilder<'a, (&'a [__Ids], &'a [__BackupIds])>
+{
+    pub fn build(self) -> ListAuthorsByTwoIdLists<'a, __Ids, __BackupIds> {
         let (ids, backup_ids) = self.fields;
         ListAuthorsByTwoIdLists { ids, backup_ids }
     }
@@ -278,10 +321,10 @@ where
         })
     }
 }
-pub struct ListAuthorsByIDsMixed<'a> {
-    ids: &'a [i64],
+pub struct ListAuthorsByIDsMixed<'a, __Ids = i64, __SkipIds = i64> {
+    ids: &'a [__Ids],
     min_id: i64,
-    skip_ids: &'a [i64],
+    skip_ids: &'a [__SkipIds],
     excluded_name: &'a str,
 }
 impl<'a> ListAuthorsByIDsMixed<'a> {
@@ -292,16 +335,22 @@ WHERE id = ANY($1::bigint[])
   AND NOT (id = ANY($3::bigint[]))
   AND name <> $4
 ORDER BY id";
+}
+impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
+    ListAuthorsByIDsMixed<'a, __Ids, __SkipIds>
+{
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        ListAuthorsByIDsMixed::QUERY
     }
 }
-impl<'a> ListAuthorsByIDsMixed<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
+    ListAuthorsByIDsMixed<'a, __Ids, __SkipIds>
+{
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
     {
-        let q = sqlx::query(Self::QUERY);
+        let q = sqlx::query(ListAuthorsByIDsMixed::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.min_id);
         let q = q.bind(self.skip_ids);
@@ -316,7 +365,7 @@ impl<'a> ListAuthorsByIDsMixed<'a> {
         ListAuthorsByIDsMixedRow,
         <sqlx::Postgres as sqlx::Database>::Arguments,
     > {
-        let q = sqlx::query_as(Self::QUERY);
+        let q = sqlx::query_as(ListAuthorsByIDsMixed::QUERY);
         let q = q.bind(self.ids);
         let q = q.bind(self.min_id);
         let q = q.bind(self.skip_ids);
@@ -345,13 +394,13 @@ pub struct ListAuthorsByIDsMixedBuilder<'a, Fields = ((), (), (), ())> {
     fields: Fields,
     _phantom: std::marker::PhantomData<&'a ()>,
 }
-impl<'a, MinId, SkipIds, ExcludedName>
-    ListAuthorsByIDsMixedBuilder<'a, ((), MinId, SkipIds, ExcludedName)>
+impl<'a, __MinId, __SkipIds, __ExcludedName>
+    ListAuthorsByIDsMixedBuilder<'a, ((), __MinId, __SkipIds, __ExcludedName)>
 {
-    pub fn ids(
+    pub fn ids<__Ids: SliceElem<i64, i64>>(
         self,
-        ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], MinId, SkipIds, ExcludedName)> {
+        ids: &'a [__Ids],
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (&'a [__Ids], __MinId, __SkipIds, __ExcludedName)> {
         let ((), min_id, skip_ids, excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -360,13 +409,13 @@ impl<'a, MinId, SkipIds, ExcludedName>
         }
     }
 }
-impl<'a, Ids, SkipIds, ExcludedName>
-    ListAuthorsByIDsMixedBuilder<'a, (Ids, (), SkipIds, ExcludedName)>
+impl<'a, __Ids, __SkipIds, __ExcludedName>
+    ListAuthorsByIDsMixedBuilder<'a, (__Ids, (), __SkipIds, __ExcludedName)>
 {
     pub fn min_id(
         self,
         min_id: i64,
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, i64, SkipIds, ExcludedName)> {
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (__Ids, i64, __SkipIds, __ExcludedName)> {
         let (ids, (), skip_ids, excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -375,13 +424,13 @@ impl<'a, Ids, SkipIds, ExcludedName>
         }
     }
 }
-impl<'a, Ids, MinId, ExcludedName>
-    ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, (), ExcludedName)>
+impl<'a, __Ids, __MinId, __ExcludedName>
+    ListAuthorsByIDsMixedBuilder<'a, (__Ids, __MinId, (), __ExcludedName)>
 {
-    pub fn skip_ids(
+    pub fn skip_ids<__SkipIds: SliceElem<i64, i64>>(
         self,
-        skip_ids: &'a [i64],
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, &'a [i64], ExcludedName)> {
+        skip_ids: &'a [__SkipIds],
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (__Ids, __MinId, &'a [__SkipIds], __ExcludedName)> {
         let (ids, min_id, (), excluded_name) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -390,11 +439,13 @@ impl<'a, Ids, MinId, ExcludedName>
         }
     }
 }
-impl<'a, Ids, MinId, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, SkipIds, ())> {
+impl<'a, __Ids, __MinId, __SkipIds>
+    ListAuthorsByIDsMixedBuilder<'a, (__Ids, __MinId, __SkipIds, ())>
+{
     pub fn excluded_name(
         self,
         excluded_name: &'a str,
-    ) -> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, SkipIds, &'a str)> {
+    ) -> ListAuthorsByIDsMixedBuilder<'a, (__Ids, __MinId, __SkipIds, &'a str)> {
         let (ids, min_id, skip_ids, ()) = self.fields;
         let _phantom = self._phantom;
         ListAuthorsByIDsMixedBuilder {
@@ -403,8 +454,10 @@ impl<'a, Ids, MinId, SkipIds> ListAuthorsByIDsMixedBuilder<'a, (Ids, MinId, Skip
         }
     }
 }
-impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> {
-    pub fn build(self) -> ListAuthorsByIDsMixed<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
+    ListAuthorsByIDsMixedBuilder<'a, (&'a [__Ids], i64, &'a [__SkipIds], &'a str)>
+{
+    pub fn build(self) -> ListAuthorsByIDsMixed<'a, __Ids, __SkipIds> {
         let (ids, min_id, skip_ids, excluded_name) = self.fields;
         ListAuthorsByIDsMixed {
             ids,
@@ -414,22 +467,24 @@ impl<'a> ListAuthorsByIDsMixedBuilder<'a, (&'a [i64], i64, &'a [i64], &'a str)> 
         }
     }
 }
-pub struct DeleteAuthorsByIDs<'a> {
-    ids: &'a [i64],
+pub struct DeleteAuthorsByIDs<'a, __Ids = i64> {
+    ids: &'a [__Ids],
 }
 impl<'a> DeleteAuthorsByIDs<'a> {
     pub const QUERY: &'static str = r"DELETE FROM authors
 WHERE id = ANY($1::bigint[])";
+}
+impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDs<'a, __Ids> {
     pub fn query_str(&self) -> &str {
-        Self::QUERY
+        DeleteAuthorsByIDs::QUERY
     }
 }
-impl<'a> DeleteAuthorsByIDs<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDs<'a, __Ids> {
     pub fn prepare(
         self,
     ) -> sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>
     {
-        let q = sqlx::query(Self::QUERY);
+        let q = sqlx::query(DeleteAuthorsByIDs::QUERY);
         let q = q.bind(self.ids);
         q
     }
@@ -456,7 +511,10 @@ pub struct DeleteAuthorsByIDsBuilder<'a, Fields = ((),)> {
     _phantom: std::marker::PhantomData<&'a ()>,
 }
 impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
-    pub fn ids(self, ids: &'a [i64]) -> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
+    pub fn ids<__Ids: SliceElem<i64, i64>>(
+        self,
+        ids: &'a [__Ids],
+    ) -> DeleteAuthorsByIDsBuilder<'a, (&'a [__Ids],)> {
         let ((),) = self.fields;
         let _phantom = self._phantom;
         DeleteAuthorsByIDsBuilder {
@@ -465,8 +523,8 @@ impl<'a> DeleteAuthorsByIDsBuilder<'a, ((),)> {
         }
     }
 }
-impl<'a> DeleteAuthorsByIDsBuilder<'a, (&'a [i64],)> {
-    pub fn build(self) -> DeleteAuthorsByIDs<'a> {
+impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDsBuilder<'a, (&'a [__Ids],)> {
+    pub fn build(self) -> DeleteAuthorsByIDs<'a, __Ids> {
         let (ids,) = self.fields;
         DeleteAuthorsByIDs { ids }
     }
