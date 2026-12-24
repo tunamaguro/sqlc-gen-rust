@@ -147,23 +147,7 @@ impl DbCrate for Rusqlite {
     }
 
     fn init(&self) -> proc_macro2::TokenStream {
-        quote::quote! {
-            pub trait RusqliteClient {
-                fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>>;
-            }
-
-            impl RusqliteClient for rusqlite::Connection {
-                fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-                    self.prepare(sql)
-                }
-            }
-
-            impl RusqliteClient for rusqlite::Transaction<'_> {
-                fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-                    rusqlite::Connection::prepare(&self, sql)
-                }
-            }
-        }
+        quote::quote! {}
     }
 
     fn slice_elem_bounds(&self) -> crate::db_crates::slice_elem::Bounds {
@@ -188,11 +172,11 @@ impl DbCrate for Rusqlite {
             Annotation::One => {
                 let row_ident = row.struct_ident();
                 quote::quote! {
-                    pub fn query_one(&self, client: &impl RusqliteClient)->rusqlite::Result<#row_ident>{
+                    pub fn query_one(&self, client: &rusqlite::Connection)->rusqlite::Result<#row_ident>{
                             self.prepare(client)?
                                 .query_row(self.as_params(), #row_ident::from_row)
                     }
-                    pub fn query_opt(&self, client: &impl RusqliteClient)->rusqlite::Result<Option<#row_ident>>{
+                    pub fn query_opt(&self, client: &rusqlite::Connection)->rusqlite::Result<Option<#row_ident>>{
                             self.prepare(client)?
                                 .query_map(self.as_params(), #row_ident::from_row)?
                                 .next()
@@ -203,7 +187,7 @@ impl DbCrate for Rusqlite {
             Annotation::Many => {
                 let row_ident = row.struct_ident();
                 quote::quote! {
-                    pub fn query_many(&self, client: &impl RusqliteClient)->rusqlite::Result<Vec<#row_ident>>{
+                    pub fn query_many(&self, client: &rusqlite::Connection)->rusqlite::Result<Vec<#row_ident>>{
                         self.prepare(client)?
                             .query_map(self.as_params(), #row_ident::from_row)?
                             .collect()
@@ -212,7 +196,7 @@ impl DbCrate for Rusqlite {
             }
             Annotation::Exec | Annotation::ExecResult | Annotation::ExecRows => {
                 quote::quote! {
-                    pub fn execute(&self, client: &impl RusqliteClient)->rusqlite::Result<usize>{
+                    pub fn execute(&self, client: &rusqlite::Connection)->rusqlite::Result<usize>{
                         self.prepare(client)?
                             .execute(self.as_params())
                     }
@@ -257,7 +241,7 @@ impl DbCrate for Rusqlite {
                 quote::quote! {
                     #query_fns
 
-                    pub fn prepare<'conn>(&self,client:&'conn impl RusqliteClient)->rusqlite::Result<rusqlite::Statement<'conn>>{
+                    pub fn prepare<'conn>(&self,client:&'conn rusqlite::Connection)->rusqlite::Result<rusqlite::Statement<'conn>>{
                         client.prepare(self.query_str())
                     }
 

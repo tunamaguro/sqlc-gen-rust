@@ -2,19 +2,6 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.15
 
-pub trait RusqliteClient {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>>;
-}
-impl RusqliteClient for rusqlite::Connection {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        self.prepare(sql)
-    }
-}
-impl RusqliteClient for rusqlite::Transaction<'_> {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        rusqlite::Connection::prepare(&self, sql)
-    }
-}
 pub struct GetAuthorRow {
     pub id: i64,
     pub name: String,
@@ -40,13 +27,13 @@ WHERE id = ? LIMIT 1";
     }
 }
 impl GetAuthor {
-    pub fn query_one(&self, client: &impl RusqliteClient) -> rusqlite::Result<GetAuthorRow> {
+    pub fn query_one(&self, client: &rusqlite::Connection) -> rusqlite::Result<GetAuthorRow> {
         self.prepare(client)?
             .query_row(self.as_params(), GetAuthorRow::from_row)
     }
     pub fn query_opt(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Option<GetAuthorRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), GetAuthorRow::from_row)?
@@ -55,7 +42,7 @@ impl GetAuthor {
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -116,7 +103,7 @@ ORDER BY name";
 impl ListAuthors {
     pub fn query_many(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Vec<ListAuthorsRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), ListAuthorsRow::from_row)?
@@ -124,7 +111,7 @@ impl ListAuthors {
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -171,12 +158,12 @@ impl<'a> CreateAuthor<'a> {
     }
 }
 impl<'a> CreateAuthor<'a> {
-    pub fn execute(&self, client: &impl RusqliteClient) -> rusqlite::Result<usize> {
+    pub fn execute(&self, client: &rusqlite::Connection) -> rusqlite::Result<usize> {
         self.prepare(client)?.execute(self.as_params())
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -233,12 +220,12 @@ WHERE id = ?";
     }
 }
 impl DeleteAuthor {
-    pub fn execute(&self, client: &impl RusqliteClient) -> rusqlite::Result<usize> {
+    pub fn execute(&self, client: &rusqlite::Connection) -> rusqlite::Result<usize> {
         self.prepare(client)?.execute(self.as_params())
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }

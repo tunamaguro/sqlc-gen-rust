@@ -2,19 +2,6 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.15
 
-pub trait RusqliteClient {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>>;
-}
-impl RusqliteClient for rusqlite::Connection {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        self.prepare(sql)
-    }
-}
-impl RusqliteClient for rusqlite::Transaction<'_> {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        rusqlite::Connection::prepare(&self, sql)
-    }
-}
 pub struct CreateItemRow {
     pub r#type: String,
     pub r#gen: i64,
@@ -46,13 +33,13 @@ RETURNING "type", gen, "self", "_""#;
     }
 }
 impl<'a> CreateItem<'a> {
-    pub fn query_one(&self, client: &impl RusqliteClient) -> rusqlite::Result<CreateItemRow> {
+    pub fn query_one(&self, client: &rusqlite::Connection) -> rusqlite::Result<CreateItemRow> {
         self.prepare(client)?
             .query_row(self.as_params(), CreateItemRow::from_row)
     }
     pub fn query_opt(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Option<CreateItemRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), CreateItemRow::from_row)?
@@ -61,7 +48,7 @@ impl<'a> CreateItem<'a> {
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
