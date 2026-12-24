@@ -33,7 +33,14 @@ impl GetAuthor {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetAuthorRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetAuthorRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetAuthorRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -41,7 +48,14 @@ impl GetAuthor {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetAuthorRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetAuthorRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetAuthorRow::from_row(&row)?)),
             None => Ok(None),

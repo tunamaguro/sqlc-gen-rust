@@ -33,7 +33,14 @@ impl GetAuthor {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetAuthorRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetAuthorRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetAuthorRow::from_row(&row)
     }
     pub fn query_opt(
@@ -41,7 +48,14 @@ impl GetAuthor {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetAuthorRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetAuthorRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetAuthorRow::from_row(&row)?)),
             None => Ok(None),

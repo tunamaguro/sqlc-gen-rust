@@ -82,7 +82,14 @@ impl<'a> CreateUser<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<CreateUserRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<CreateUserRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateUserRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -90,7 +97,14 @@ impl<'a> CreateUser<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<CreateUserRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<CreateUserRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateUserRow::from_row(&row)?)),
             None => Ok(None),
@@ -232,7 +246,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetUserByEmailRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetUserByEmailRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetUserByEmailRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -240,7 +261,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetUserByEmailRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetUserByEmailRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetUserByEmailRow::from_row(&row)?)),
             None => Ok(None),
@@ -321,7 +349,14 @@ impl ListUsers {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -329,7 +364,14 @@ impl ListUsers {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Vec<ListUsersRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Vec<ListUsersRow>, tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| ListUsersRow::from_row(&r))
             .collect()
@@ -433,7 +475,14 @@ impl<'a> CreateProduct<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<CreateProductRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<CreateProductRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateProductRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -441,7 +490,14 @@ impl<'a> CreateProduct<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<CreateProductRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<CreateProductRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateProductRow::from_row(&row)?)),
             None => Ok(None),
@@ -809,7 +865,14 @@ impl GetProductWithCategory {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetProductWithCategoryRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetProductWithCategoryRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetProductWithCategoryRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -817,7 +880,14 @@ impl GetProductWithCategory {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetProductWithCategoryRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetProductWithCategoryRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetProductWithCategoryRow::from_row(&row)?)),
             None => Ok(None),
@@ -928,7 +998,14 @@ impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -936,7 +1013,14 @@ impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Vec<SearchProductsRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Vec<SearchProductsRow>, tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| SearchProductsRow::from_row(&r))
             .collect()
@@ -1171,7 +1255,14 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -1179,7 +1270,14 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| GetProductsWithSpecificAttributeRow::from_row(&r))
             .collect()
@@ -1243,7 +1341,14 @@ impl UpdateProductStock {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<u64, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<u64, tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,
@@ -1331,7 +1436,14 @@ impl CreateOrder {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<CreateOrderRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<CreateOrderRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateOrderRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1339,7 +1451,14 @@ impl CreateOrder {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<CreateOrderRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<CreateOrderRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateOrderRow::from_row(&row)?)),
             None => Ok(None),
@@ -1454,7 +1573,14 @@ impl CreateOrderItem {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<CreateOrderItemRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<CreateOrderItemRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateOrderItemRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1462,7 +1588,14 @@ impl CreateOrderItem {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<CreateOrderItemRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<CreateOrderItemRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateOrderItemRow::from_row(&row)?)),
             None => Ok(None),
@@ -1613,7 +1746,14 @@ impl GetOrderDetails {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetOrderDetailsRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetOrderDetailsRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetOrderDetailsRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1621,7 +1761,14 @@ impl GetOrderDetails {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetOrderDetailsRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetOrderDetailsRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetOrderDetailsRow::from_row(&row)?)),
             None => Ok(None),
@@ -1703,7 +1850,14 @@ impl ListOrderItemsByOrderId {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -1711,7 +1865,14 @@ impl ListOrderItemsByOrderId {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Vec<ListOrderItemsByOrderIdRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Vec<ListOrderItemsByOrderIdRow>, tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| ListOrderItemsByOrderIdRow::from_row(&r))
             .collect()
@@ -1794,7 +1955,14 @@ impl<'a> CreateReview<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<CreateReviewRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<CreateReviewRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateReviewRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1802,7 +1970,14 @@ impl<'a> CreateReview<'a> {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<CreateReviewRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<CreateReviewRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateReviewRow::from_row(&row)?)),
             None => Ok(None),
@@ -1936,7 +2111,14 @@ impl GetProductAverageRating {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetProductAverageRatingRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetProductAverageRatingRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetProductAverageRatingRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1944,7 +2126,14 @@ impl GetProductAverageRating {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetProductAverageRatingRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetProductAverageRatingRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetProductAverageRatingRow::from_row(&row)?)),
             None => Ok(None),
@@ -2032,7 +2221,14 @@ impl GetCategorySalesRanking {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<tokio_postgres::RowStream, tokio_postgres::Error> {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -2040,7 +2236,14 @@ impl GetCategorySalesRanking {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Vec<GetCategorySalesRankingRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Vec<GetCategorySalesRankingRow>, tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| GetCategorySalesRankingRow::from_row(&r))
             .collect()
@@ -2089,7 +2292,14 @@ impl DeleteUserAndRelatedData {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<u64, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<u64, tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,

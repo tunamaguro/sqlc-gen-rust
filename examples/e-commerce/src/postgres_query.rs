@@ -77,7 +77,14 @@ impl<'a> CreateUser<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateUserRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateUserRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateUserRow::from_row(&row)
     }
     pub fn query_opt(
@@ -85,7 +92,14 @@ impl<'a> CreateUser<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateUserRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateUserRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateUserRow::from_row(&row)?)),
             None => Ok(None),
@@ -227,7 +241,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetUserByEmailRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetUserByEmailRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetUserByEmailRow::from_row(&row)
     }
     pub fn query_opt(
@@ -235,7 +256,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetUserByEmailRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetUserByEmailRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetUserByEmailRow::from_row(&row)?)),
             None => Ok(None),
@@ -316,14 +344,28 @@ impl ListUsers {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<ListUsersRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<ListUsersRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| ListUsersRow::from_row(&r))
             .collect()
@@ -427,7 +469,14 @@ impl<'a> CreateProduct<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateProductRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateProductRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateProductRow::from_row(&row)
     }
     pub fn query_opt(
@@ -435,7 +484,14 @@ impl<'a> CreateProduct<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateProductRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateProductRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateProductRow::from_row(&row)?)),
             None => Ok(None),
@@ -803,7 +859,14 @@ impl GetProductWithCategory {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetProductWithCategoryRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetProductWithCategoryRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetProductWithCategoryRow::from_row(&row)
     }
     pub fn query_opt(
@@ -811,7 +874,14 @@ impl GetProductWithCategory {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetProductWithCategoryRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetProductWithCategoryRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetProductWithCategoryRow::from_row(&row)?)),
             None => Ok(None),
@@ -922,14 +992,28 @@ impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<SearchProductsRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<SearchProductsRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| SearchProductsRow::from_row(&r))
             .collect()
@@ -1164,14 +1248,28 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| GetProductsWithSpecificAttributeRow::from_row(&r))
             .collect()
@@ -1235,7 +1333,14 @@ impl UpdateProductStock {
         client: &mut impl postgres::GenericClient,
     ) -> Result<u64, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.execute(&stmt, &self.as_params())
+        self.execute_prepared(client, &stmt)
+    }
+    pub fn execute_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<u64, postgres::Error> {
+        client.execute(stmt, &self.as_params())
     }
     pub fn prepare(
         &self,
@@ -1323,7 +1428,14 @@ impl CreateOrder {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateOrderRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateOrderRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateOrderRow::from_row(&row)
     }
     pub fn query_opt(
@@ -1331,7 +1443,14 @@ impl CreateOrder {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateOrderRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateOrderRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateOrderRow::from_row(&row)?)),
             None => Ok(None),
@@ -1446,7 +1565,14 @@ impl CreateOrderItem {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateOrderItemRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateOrderItemRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateOrderItemRow::from_row(&row)
     }
     pub fn query_opt(
@@ -1454,7 +1580,14 @@ impl CreateOrderItem {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateOrderItemRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateOrderItemRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateOrderItemRow::from_row(&row)?)),
             None => Ok(None),
@@ -1605,7 +1738,14 @@ impl GetOrderDetails {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetOrderDetailsRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetOrderDetailsRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetOrderDetailsRow::from_row(&row)
     }
     pub fn query_opt(
@@ -1613,7 +1753,14 @@ impl GetOrderDetails {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetOrderDetailsRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetOrderDetailsRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetOrderDetailsRow::from_row(&row)?)),
             None => Ok(None),
@@ -1695,14 +1842,28 @@ impl ListOrderItemsByOrderId {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<ListOrderItemsByOrderIdRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<ListOrderItemsByOrderIdRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| ListOrderItemsByOrderIdRow::from_row(&r))
             .collect()
@@ -1785,7 +1946,14 @@ impl<'a> CreateReview<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateReviewRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateReviewRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateReviewRow::from_row(&row)
     }
     pub fn query_opt(
@@ -1793,7 +1961,14 @@ impl<'a> CreateReview<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateReviewRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateReviewRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateReviewRow::from_row(&row)?)),
             None => Ok(None),
@@ -1927,7 +2102,14 @@ impl GetProductAverageRating {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetProductAverageRatingRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetProductAverageRatingRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetProductAverageRatingRow::from_row(&row)
     }
     pub fn query_opt(
@@ -1935,7 +2117,14 @@ impl GetProductAverageRating {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetProductAverageRatingRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetProductAverageRatingRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetProductAverageRatingRow::from_row(&row)?)),
             None => Ok(None),
@@ -2023,14 +2212,28 @@ impl GetCategorySalesRanking {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<GetCategorySalesRankingRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<GetCategorySalesRankingRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| GetCategorySalesRankingRow::from_row(&r))
             .collect()
@@ -2079,7 +2282,14 @@ impl DeleteUserAndRelatedData {
         client: &mut impl postgres::GenericClient,
     ) -> Result<u64, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.execute(&stmt, &self.as_params())
+        self.execute_prepared(client, &stmt)
+    }
+    pub fn execute_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<u64, postgres::Error> {
+        client.execute(stmt, &self.as_params())
     }
     pub fn prepare(
         &self,

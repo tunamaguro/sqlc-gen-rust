@@ -125,7 +125,14 @@ impl GetMapping {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<GetMappingRow, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<GetMappingRow, tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetMappingRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -133,7 +140,14 @@ impl GetMapping {
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<Option<GetMappingRow>, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<Option<GetMappingRow>, tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetMappingRow::from_row(&row)?)),
             None => Ok(None),
@@ -258,7 +272,14 @@ impl<'a, __BoolArrayVal: SliceElem<bool, bool>> InsertMapping<'a, __BoolArrayVal
         client: &impl tokio_postgres::GenericClient,
     ) -> Result<u64, tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl tokio_postgres::GenericClient,
+        stmt: &tokio_postgres::Statement,
+    ) -> Result<u64, tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,
