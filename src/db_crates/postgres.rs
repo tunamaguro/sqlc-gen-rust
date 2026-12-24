@@ -251,6 +251,7 @@ impl DbCrate for Postgres {
 
         let client_ident = quote::format_ident!("client");
         let client_typ = self.generic_client_type(None);
+        let stmt_typ = self.stmt_type();
         let error_typ = self.error_type();
         let row_ident = row.struct_ident();
         let async_part = self.async_part();
@@ -261,18 +262,27 @@ impl DbCrate for Postgres {
                 quote::quote! {
                     pub #async_part fn query_one(&self,#client_ident: #client_typ)->Result<#row_ident,#error_typ>{
                         let stmt = self.prepare(#client_ident) #await_part?;
-                        let row = #client_ident.query_one(&stmt, &self.as_params()) #await_part?;
+                        self.query_one_prepared(#client_ident, &stmt) #await_part
+                    }
+
+                    pub #async_part fn query_one_prepared(&self,#client_ident: #client_typ, stmt: &#stmt_typ)->Result<#row_ident,#error_typ>{
+                         let row = #client_ident.query_one(stmt, &self.as_params()) #await_part?;
                         #row_ident::from_row(&row)
+
                     }
 
                     pub #async_part fn query_opt(&self,#client_ident: #client_typ)->Result<Option<#row_ident>,#error_typ>{
                         let stmt = self.prepare(#client_ident) #await_part?;
-                        let row = #client_ident.query_opt(&stmt, &self.as_params()) #await_part?;
+                        self.query_opt_prepared(#client_ident, &stmt) #await_part
+                    }
+                    pub #async_part fn query_opt_prepared(&self,#client_ident: #client_typ, stmt: &#stmt_typ)->Result<Option<#row_ident>,#error_typ>{
+                        let row = #client_ident.query_opt(stmt, &self.as_params()) #await_part?;
                         match row {
                             Some(row) => Ok(Some(#row_ident::from_row(&row)?)),
                             None => Ok(None)
                         }
                     }
+
                 }
             }
             Annotation::Many => {
@@ -284,7 +294,12 @@ impl DbCrate for Postgres {
                                 ->Result<postgres::RowIter<'row_iter>,#error_typ>
                                 {
                                     let stmt = self.prepare(#client_ident)?;
-                                    #client_ident.query_raw(&stmt, self.as_params())
+                                    self.query_iter_prepared(#client_ident,&stmt)
+                                }
+                                 pub fn query_iter_prepared<'row_iter>(&self,#client_ident:&'row_iter mut impl postgres::GenericClient, stmt: &#stmt_typ)
+                                ->Result<postgres::RowIter<'row_iter>,#error_typ>
+                                {
+                                    #client_ident.query_raw(stmt, self.as_params())
                                 }
                             }
                         }
@@ -293,7 +308,11 @@ impl DbCrate for Postgres {
                                 pub async fn query_stream(&self,#client_ident: #client_typ)
                                 ->Result<tokio_postgres::RowStream,#error_typ>{
                                     let stmt = self.prepare(#client_ident).await?;
-                                    let st = #client_ident.query_raw(&stmt, self.as_params()).await?;
+                                    self.query_stream_prepared(#client_ident, &stmt).await
+                                }
+                                pub async fn query_stream_prepared(&self,#client_ident: #client_typ, stmt:&#stmt_typ)
+                                ->Result<tokio_postgres::RowStream,#error_typ>{
+                                    let st = #client_ident.query_raw(stmt, self.as_params()).await?;
                                     Ok(st)
                                 }
                             }
@@ -303,9 +322,14 @@ impl DbCrate for Postgres {
                                  pub async fn query_stream(&self,#client_ident: #client_typ)
                                 ->Result<deadpool_postgres::tokio_postgres::RowStream,#error_typ>{
                                     let stmt = self.prepare(#client_ident).await?;
-                                    let st = #client_ident.query_raw(&stmt, self.as_params()).await?;
+                                    self.query_stream_prepared(#client_ident, &stmt).await
+                                }
+                                pub async fn query_stream_prepared(&self,#client_ident: #client_typ, stmt:&#stmt_typ)
+                                ->Result<deadpool_postgres::tokio_postgres::RowStream,#error_typ>{
+                                    let st = #client_ident.query_raw(stmt, self.as_params()).await?;
                                     Ok(st)
                                 }
+
                             }
                         }
                     }
@@ -314,7 +338,10 @@ impl DbCrate for Postgres {
                 let vec_fetch = quote::quote! {
                     pub #async_part fn query_many(&self,#client_ident: #client_typ)->Result<Vec<#row_ident>,#error_typ>{
                         let stmt = self.prepare(#client_ident) #await_part?;
-                        let rows = #client_ident.query(&stmt, &self.as_params()) #await_part?;
+                        self.query_many_prepared(#client_ident, &stmt) #await_part
+                    }
+                    pub #async_part fn query_many_prepared(&self,#client_ident: #client_typ, stmt:&#stmt_typ)->Result<Vec<#row_ident>,#error_typ>{
+                        let rows = #client_ident.query(stmt, &self.as_params()) #await_part?;
                         rows.into_iter().map(|r|#row_ident::from_row(&r)).collect()
                     }
                 };
@@ -328,7 +355,10 @@ impl DbCrate for Postgres {
                 quote::quote! {
                     pub #async_part fn execute(&self,#client_ident: #client_typ)->Result<u64,#error_typ>{
                         let stmt = self.prepare(#client_ident) #await_part?;
-                        #client_ident.execute(&stmt, &self.as_params()) #await_part
+                        self.execute_prepared(#client_ident, &stmt) #await_part
+                    }
+                     pub #async_part fn execute_prepared(&self,#client_ident: #client_typ, stmt: &#stmt_typ)->Result<u64,#error_typ>{
+                        #client_ident.execute(stmt, &self.as_params()) #await_part
                     }
                 }
             }

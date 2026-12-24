@@ -33,7 +33,14 @@ impl GetAuthor {
         client: &mut impl postgres::GenericClient,
     ) -> Result<GetAuthorRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<GetAuthorRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         GetAuthorRow::from_row(&row)
     }
     pub fn query_opt(
@@ -41,7 +48,14 @@ impl GetAuthor {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<GetAuthorRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<GetAuthorRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(GetAuthorRow::from_row(&row)?)),
             None => Ok(None),
@@ -113,14 +127,28 @@ impl ListAuthors {
         client: &'row_iter mut impl postgres::GenericClient,
     ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.query_raw(&stmt, self.as_params())
+        self.query_iter_prepared(client, &stmt)
+    }
+    pub fn query_iter_prepared<'row_iter>(
+        &self,
+        client: &'row_iter mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<postgres::RowIter<'row_iter>, postgres::Error> {
+        client.query_raw(stmt, self.as_params())
     }
     pub fn query_many(
         &self,
         client: &mut impl postgres::GenericClient,
     ) -> Result<Vec<ListAuthorsRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let rows = client.query(&stmt, &self.as_params())?;
+        self.query_many_prepared(client, &stmt)
+    }
+    pub fn query_many_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Vec<ListAuthorsRow>, postgres::Error> {
+        let rows = client.query(stmt, &self.as_params())?;
         rows.into_iter()
             .map(|r| ListAuthorsRow::from_row(&r))
             .collect()
@@ -188,7 +216,14 @@ impl<'a> CreateAuthor<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<CreateAuthorRow, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_one(&stmt, &self.as_params())?;
+        self.query_one_prepared(client, &stmt)
+    }
+    pub fn query_one_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<CreateAuthorRow, postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params())?;
         CreateAuthorRow::from_row(&row)
     }
     pub fn query_opt(
@@ -196,7 +231,14 @@ impl<'a> CreateAuthor<'a> {
         client: &mut impl postgres::GenericClient,
     ) -> Result<Option<CreateAuthorRow>, postgres::Error> {
         let stmt = self.prepare(client)?;
-        let row = client.query_opt(&stmt, &self.as_params())?;
+        self.query_opt_prepared(client, &stmt)
+    }
+    pub fn query_opt_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<Option<CreateAuthorRow>, postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params())?;
         match row {
             Some(row) => Ok(Some(CreateAuthorRow::from_row(&row)?)),
             None => Ok(None),
@@ -266,7 +308,14 @@ impl DeleteAuthor {
         client: &mut impl postgres::GenericClient,
     ) -> Result<u64, postgres::Error> {
         let stmt = self.prepare(client)?;
-        client.execute(&stmt, &self.as_params())
+        self.execute_prepared(client, &stmt)
+    }
+    pub fn execute_prepared(
+        &self,
+        client: &mut impl postgres::GenericClient,
+        stmt: &postgres::Statement,
+    ) -> Result<u64, postgres::Error> {
+        client.execute(stmt, &self.as_params())
     }
     pub fn prepare(
         &self,

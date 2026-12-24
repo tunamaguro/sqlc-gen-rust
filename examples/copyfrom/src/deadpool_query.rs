@@ -35,7 +35,14 @@ impl GetAuthor {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<GetAuthorRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<GetAuthorRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetAuthorRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -43,7 +50,14 @@ impl GetAuthor {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<GetAuthorRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<GetAuthorRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetAuthorRow::from_row(&row)?)),
             None => Ok(None),

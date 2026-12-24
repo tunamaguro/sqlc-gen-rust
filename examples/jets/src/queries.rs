@@ -28,7 +28,14 @@ impl CountPilots {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CountPilotsRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CountPilotsRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CountPilotsRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -36,7 +43,14 @@ impl CountPilots {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CountPilotsRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CountPilotsRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CountPilotsRow::from_row(&row)?)),
             None => Ok(None),
@@ -103,7 +117,17 @@ impl ListPilots {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -111,7 +135,14 @@ impl ListPilots {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Vec<ListPilotsRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<ListPilotsRow>, deadpool_postgres::tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| ListPilotsRow::from_row(&r))
             .collect()
@@ -162,7 +193,14 @@ impl DeletePilot {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,

@@ -85,7 +85,14 @@ impl<'a> CreateUser<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CreateUserRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CreateUserRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateUserRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -93,7 +100,14 @@ impl<'a> CreateUser<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CreateUserRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CreateUserRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateUserRow::from_row(&row)?)),
             None => Ok(None),
@@ -240,7 +254,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<GetUserByEmailRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<GetUserByEmailRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetUserByEmailRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -248,7 +269,14 @@ impl<'a> GetUserByEmail<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<GetUserByEmailRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<GetUserByEmailRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetUserByEmailRow::from_row(&row)?)),
             None => Ok(None),
@@ -337,7 +365,17 @@ impl ListUsers {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -345,7 +383,14 @@ impl ListUsers {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Vec<ListUsersRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<ListUsersRow>, deadpool_postgres::tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| ListUsersRow::from_row(&r))
             .collect()
@@ -454,7 +499,14 @@ impl<'a> CreateProduct<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CreateProductRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CreateProductRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateProductRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -462,7 +514,14 @@ impl<'a> CreateProduct<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CreateProductRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CreateProductRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateProductRow::from_row(&row)?)),
             None => Ok(None),
@@ -835,7 +894,14 @@ impl GetProductWithCategory {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<GetProductWithCategoryRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<GetProductWithCategoryRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetProductWithCategoryRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -843,7 +909,14 @@ impl GetProductWithCategory {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<GetProductWithCategoryRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<GetProductWithCategoryRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetProductWithCategoryRow::from_row(&row)?)),
             None => Ok(None),
@@ -962,7 +1035,17 @@ impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -970,7 +1053,14 @@ impl<'a, __CategoryIds: SliceElem<i32, i32>> SearchProducts<'a, __CategoryIds> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Vec<SearchProductsRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<SearchProductsRow>, deadpool_postgres::tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| SearchProductsRow::from_row(&r))
             .collect()
@@ -1213,7 +1303,17 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -1222,7 +1322,15 @@ impl<'a> GetProductsWithSpecificAttribute<'a> {
     ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, deadpool_postgres::tokio_postgres::Error>
     {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<GetProductsWithSpecificAttributeRow>, deadpool_postgres::tokio_postgres::Error>
+    {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| GetProductsWithSpecificAttributeRow::from_row(&r))
             .collect()
@@ -1289,7 +1397,14 @@ impl UpdateProductStock {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,
@@ -1382,7 +1497,14 @@ impl CreateOrder {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CreateOrderRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CreateOrderRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateOrderRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1390,7 +1512,14 @@ impl CreateOrder {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CreateOrderRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CreateOrderRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateOrderRow::from_row(&row)?)),
             None => Ok(None),
@@ -1510,7 +1639,14 @@ impl CreateOrderItem {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CreateOrderItemRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CreateOrderItemRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateOrderItemRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1518,7 +1654,14 @@ impl CreateOrderItem {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CreateOrderItemRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CreateOrderItemRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateOrderItemRow::from_row(&row)?)),
             None => Ok(None),
@@ -1674,7 +1817,14 @@ impl GetOrderDetails {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<GetOrderDetailsRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<GetOrderDetailsRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetOrderDetailsRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1682,7 +1832,14 @@ impl GetOrderDetails {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<GetOrderDetailsRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<GetOrderDetailsRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetOrderDetailsRow::from_row(&row)?)),
             None => Ok(None),
@@ -1772,7 +1929,17 @@ impl ListOrderItemsByOrderId {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -1780,7 +1947,14 @@ impl ListOrderItemsByOrderId {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Vec<ListOrderItemsByOrderIdRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<ListOrderItemsByOrderIdRow>, deadpool_postgres::tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| ListOrderItemsByOrderIdRow::from_row(&r))
             .collect()
@@ -1868,7 +2042,14 @@ impl<'a> CreateReview<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<CreateReviewRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<CreateReviewRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         CreateReviewRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -1876,7 +2057,14 @@ impl<'a> CreateReview<'a> {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<CreateReviewRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<CreateReviewRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(CreateReviewRow::from_row(&row)?)),
             None => Ok(None),
@@ -2015,7 +2203,14 @@ impl GetProductAverageRating {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<GetProductAverageRatingRow, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_one(&stmt, &self.as_params()).await?;
+        self.query_one_prepared(client, &stmt).await
+    }
+    pub async fn query_one_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<GetProductAverageRatingRow, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_one(stmt, &self.as_params()).await?;
         GetProductAverageRatingRow::from_row(&row)
     }
     pub async fn query_opt(
@@ -2023,7 +2218,14 @@ impl GetProductAverageRating {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Option<GetProductAverageRatingRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let row = client.query_opt(&stmt, &self.as_params()).await?;
+        self.query_opt_prepared(client, &stmt).await
+    }
+    pub async fn query_opt_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Option<GetProductAverageRatingRow>, deadpool_postgres::tokio_postgres::Error> {
+        let row = client.query_opt(stmt, &self.as_params()).await?;
         match row {
             Some(row) => Ok(Some(GetProductAverageRatingRow::from_row(&row)?)),
             None => Ok(None),
@@ -2119,7 +2321,17 @@ impl GetCategorySalesRanking {
         deadpool_postgres::tokio_postgres::Error,
     > {
         let stmt = self.prepare(client).await?;
-        let st = client.query_raw(&stmt, self.as_params()).await?;
+        self.query_stream_prepared(client, &stmt).await
+    }
+    pub async fn query_stream_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<
+        deadpool_postgres::tokio_postgres::RowStream,
+        deadpool_postgres::tokio_postgres::Error,
+    > {
+        let st = client.query_raw(stmt, self.as_params()).await?;
         Ok(st)
     }
     pub async fn query_many(
@@ -2127,7 +2339,14 @@ impl GetCategorySalesRanking {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<Vec<GetCategorySalesRankingRow>, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        let rows = client.query(&stmt, &self.as_params()).await?;
+        self.query_many_prepared(client, &stmt).await
+    }
+    pub async fn query_many_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<Vec<GetCategorySalesRankingRow>, deadpool_postgres::tokio_postgres::Error> {
+        let rows = client.query(stmt, &self.as_params()).await?;
         rows.into_iter()
             .map(|r| GetCategorySalesRankingRow::from_row(&r))
             .collect()
@@ -2179,7 +2398,14 @@ impl DeleteUserAndRelatedData {
         client: &impl deadpool_postgres::GenericClient,
     ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
         let stmt = self.prepare(client).await?;
-        client.execute(&stmt, &self.as_params()).await
+        self.execute_prepared(client, &stmt).await
+    }
+    pub async fn execute_prepared(
+        &self,
+        client: &impl deadpool_postgres::GenericClient,
+        stmt: &deadpool_postgres::tokio_postgres::Statement,
+    ) -> Result<u64, deadpool_postgres::tokio_postgres::Error> {
+        client.execute(stmt, &self.as_params()).await
     }
     pub async fn prepare(
         &self,
