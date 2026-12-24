@@ -2,19 +2,6 @@
 //! sqlc version: v1.31.1
 //! sqlc-gen-rust version: v0.1.15
 
-pub trait RusqliteClient {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>>;
-}
-impl RusqliteClient for rusqlite::Connection {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        self.prepare(sql)
-    }
-}
-impl RusqliteClient for rusqlite::Transaction<'_> {
-    fn prepare(&self, sql: &str) -> rusqlite::Result<rusqlite::Statement<'_>> {
-        rusqlite::Connection::prepare(&self, sql)
-    }
-}
 mod __sealed {
     pub trait Sealed<T, B: ?Sized> {}
     impl<T, B: ?Sized> Sealed<T, B> for T {}
@@ -57,7 +44,7 @@ impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDs<'a, __Ids> {
 impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDs<'a, __Ids> {
     pub fn query_many(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Vec<ListAuthorsByIDsRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), ListAuthorsByIDsRow::from_row)?
@@ -65,7 +52,7 @@ impl<'a, __Ids: SliceElem<i64, i64>> ListAuthorsByIDs<'a, __Ids> {
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -156,7 +143,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
 {
     pub fn query_many(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Vec<ListAuthorsByTwoIdListsRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), ListAuthorsByTwoIdListsRow::from_row)?
@@ -164,7 +151,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __BackupIds: SliceElem<i64, i64>>
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -287,7 +274,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
 {
     pub fn query_many(
         &self,
-        client: &impl RusqliteClient,
+        client: &rusqlite::Connection,
     ) -> rusqlite::Result<Vec<ListAuthorsByIDsMixedRow>> {
         self.prepare(client)?
             .query_map(self.as_params(), ListAuthorsByIDsMixedRow::from_row)?
@@ -295,7 +282,7 @@ impl<'a, __Ids: SliceElem<i64, i64>, __SkipIds: SliceElem<i64, i64>>
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
@@ -421,12 +408,12 @@ impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDs<'a, __Ids> {
     }
 }
 impl<'a, __Ids: SliceElem<i64, i64>> DeleteAuthorsByIDs<'a, __Ids> {
-    pub fn execute(&self, client: &impl RusqliteClient) -> rusqlite::Result<usize> {
+    pub fn execute(&self, client: &rusqlite::Connection) -> rusqlite::Result<usize> {
         self.prepare(client)?.execute(self.as_params())
     }
     pub fn prepare<'conn>(
         &self,
-        client: &'conn impl RusqliteClient,
+        client: &'conn rusqlite::Connection,
     ) -> rusqlite::Result<rusqlite::Statement<'conn>> {
         client.prepare(self.query_str())
     }
